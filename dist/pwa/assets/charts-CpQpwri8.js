@@ -1,0 +1,1 @@
+import{Ka as e}from"./index-Dvbqi_nO.js";import{a as t,n}from"./chart-A7CcOrRw.js";var r=e(()=>{n.register(...t),n.defaults.font.family=`"Nunito", ui-sans-serif, system-ui, sans-serif`,n.defaults.maintainAspectRatio=!1});export{r as default};
