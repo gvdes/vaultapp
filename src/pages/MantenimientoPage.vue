@@ -21,6 +21,14 @@
             Reporte de altas
           </button>
           <button
+            v-if="editor && sinVinculoN > 0"
+            type="button"
+            class="flex h-9 items-center gap-1.5 rounded-lg border border-vz-warning/40 bg-vz-warning/10 px-3 text-[13px] font-bold text-vz-warning hover:bg-vz-warning/20"
+            @click="verSinVinculo = true"
+          >
+            Sin persona vinculada ({{ sinVinculoN }})
+          </button>
+          <button
             v-if="verCargosPerdida"
             type="button"
             class="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-bold text-text hover:bg-surface-hover"
@@ -185,7 +193,7 @@
                   <div v-if="m.descripcion" class="mt-0.5 line-clamp-2 max-w-md text-[11.5px] font-normal text-text-muted">{{ m.descripcion }}</div>
                   <div v-else-if="familiaId === 'fam-consumible'" class="mt-0.5 text-[11px] font-semibold text-vz-warning">Falta el detalle: ¿qué es este consumible?</div>
                 </td>
-                <td class="px-3 py-2 text-text-muted">{{ getUbicacion(m.ubicacionId)?.nombre ?? '—' }}</td>
+                <td class="px-3 py-2 text-text-muted">{{ nombreUbicacion(m.ubicacionId) }}</td>
                 <td :class="`px-3 py-2 text-right font-bold ${m.cantidadActual < m.minimo ? 'text-vz-danger' : 'text-text'}`">
                   {{ m.cantidadActual }} {{ m.unidadMedida }}{{ m.cantidadActual < m.minimo ? ' ⚠ bajo mínimo' : m.maximo && m.cantidadActual > m.maximo ? ' ▲ sobre máximo' : '' }}
                 </td>
@@ -225,6 +233,7 @@
     <ProveedoresPanel v-if="verProveedores" :puede-editar="puedeCargar" @close="verProveedores = false" />
     <CalendarioMantenimientoPanel v-if="verCalendario" :realizado-por="user?.displayName" @close="verCalendario = false" />
     <CargosPerdidaPanel v-if="verCargos" tipo="mantenimiento" @close="verCargos = false" />
+    <EquiposSinVinculoPanel v-if="verSinVinculo" dominio="mantenimiento" @close="verSinVinculo = false" @changed="refresh" />
     <ImportarComprasPanel v-if="verImportar" :dominio="dominioImportar" @close="verImportar = false" @imported="refresh" />
     <ReporteAltasPanel v-if="verReporteAltas" dominio="mantenimiento" @close="verReporteAltas = false" />
 
@@ -279,13 +288,15 @@ import ProveedoresPanel from 'components/inventario/ProveedoresPanel.vue'
 import CalendarioMantenimientoPanel from 'components/inventario/CalendarioMantenimientoPanel.vue'
 import EquiposTable from 'components/inventario/EquiposTable.vue'
 import CargosPerdidaPanel from 'components/inventario/CargosPerdidaPanel.vue'
+import EquiposSinVinculoPanel from 'components/inventario/EquiposSinVinculoPanel.vue'
+import { equiposSinVinculo } from 'src/lib/inventario/responsables'
 import ImportarComprasPanel from 'components/inventario/ImportarComprasPanel.vue'
 import ReporteAltasPanel from 'components/inventario/ReporteAltasPanel.vue'
 import RecepcionesPendientesBanner from 'components/inventario/RecepcionesPendientesBanner.vue'
 import QRCodeModal from 'components/inventario/QRCodeModal.vue'
 import EtiquetasModal from 'components/inventario/EtiquetasModal.vue'
 import { materialVerifyUrl } from 'src/lib/qr'
-import { listFamilias, getFamilia, getUbicacion } from 'src/lib/inventario/comunes'
+import { listFamilias, getFamilia, nombreUbicacion } from 'src/lib/inventario/comunes'
 import {
   listMateriales,
   listMaterialesPorFamilia,
@@ -332,6 +343,8 @@ const movimientosMaterial = ref(null)
 const verProveedores = ref(false)
 const verCalendario = ref(false)
 const verCargos = ref(false)
+const verSinVinculo = ref(false)
+const sinVinculoN = computed(() => equiposSinVinculo('mantenimiento').length)
 const verImportar = ref(false)
 const verReporteAltas = ref(false)
 const qrMaterial = ref(null)

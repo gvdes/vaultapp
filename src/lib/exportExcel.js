@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { getFamilia, getUbicacion } from './inventario/comunes'
+import { getFamilia, nombreUbicacion } from './inventario/comunes'
 
 function download(rows, sheetName, filename) {
   const ws = XLSX.utils.json_to_sheet(rows)
@@ -14,7 +14,7 @@ export function exportEquiposExcel(equipos, filename = 'inventario_sistemas.xlsx
     Familia: getFamilia(e.familiaId)?.nombre ?? '',
     Modelo: e.modelo ?? '',
     'Número de serie': e.numeroSerie ?? '',
-    Ubicación: getUbicacion(e.ubicacionId)?.nombre ?? '',
+    Ubicación: nombreUbicacion(e.ubicacionId, ''),
     'Usuario asignado': e.usuarioAsignado ?? '',
     Estado: e.estado,
     Proveedor: e.proveedor ?? '',
@@ -35,7 +35,7 @@ export function exportMaterialesExcel(materiales, filename = 'inventario_manteni
     Mínimo: m.minimo,
     Máximo: m.maximo ?? '',
     ...(conCostos ? { 'Costo unitario': m.costoUnitario, 'Valor total': m.cantidadActual * m.costoUnitario } : {}),
-    Ubicación: getUbicacion(m.ubicacionId)?.nombre ?? '',
+    Ubicación: nombreUbicacion(m.ubicacionId, ''),
   }))
   download(rows, 'Materiales', filename)
 }

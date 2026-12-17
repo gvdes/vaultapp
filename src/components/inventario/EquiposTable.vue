@@ -39,7 +39,7 @@
           >
             <td class="px-3 py-2 font-semibold text-text">{{ e.modelo || '—' }}</td>
             <td class="px-3 py-2 text-text-muted">{{ e.numeroSerie || '—' }}</td>
-            <td class="px-3 py-2 text-text-muted">{{ getUbicacion(e.ubicacionId)?.nombre ?? '—' }}</td>
+            <td class="px-3 py-2 text-text-muted">{{ nombreUbicacion(e.ubicacionId) }}</td>
             <td class="px-3 py-2 text-text-muted">{{ e.usuarioAsignado || '—' }}</td>
             <td class="px-3 py-2">
               <EstadoEquipoBadge :estado="e.estado" />
@@ -127,7 +127,7 @@ import QRCodeModal from './QRCodeModal.vue'
 import EtiquetasModal from './EtiquetasModal.vue'
 import ResponsivasPanel from './ResponsivasPanel.vue'
 import ResponsivaModal from './ResponsivaModal.vue'
-import { getFamilia, getUbicacion } from 'src/lib/inventario/comunes'
+import { getFamilia, nombreUbicacion } from 'src/lib/inventario/comunes'
 import { listEquiposPorFamilia, listMovimientos, updateEquipo } from 'src/lib/inventario/sistemas'
 import { calcularValorDepreciado } from 'src/lib/inventario/depreciacion'
 import { equipoVerifyUrl } from 'src/lib/qr'

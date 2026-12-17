@@ -1,7 +1,7 @@
 import { track } from '../reactive'
 import { listEquipos } from './sistemas'
 import { listMateriales } from './mantenimiento'
-import { listUbicaciones, getFamilia } from './comunes'
+import { getUbicacion, listSitios, sitioDe, getFamilia } from './comunes'
 import { calcularValorDepreciado } from './depreciacion'
 
 /** @typedef {'todo' | 'ti' | 'mantenimiento'} FiltroInventario */
@@ -57,12 +57,14 @@ function vacio() {
 /**
  * Valor de inventario por ubicación. TI = equipos no-baja de familias 'sistemas' (depreciados).
  * Mantenimiento = equipos no-baja de familias 'mantenimiento' (depreciados) + materiales (cantidad × costo).
- * Incluye todas las ubicaciones activas (también oficinas y las de valor 0).
+ * Una fila por SITIO (ubicación raíz activa: sucursal, CEDIS u oficina, también las de valor 0); lo que hay en sus pisos, bodegas, áreas,
+ * etc. (descendientes en el árbol) se suma a su sitio, así que los totales por sitio y el mapa no cambian al subdividir una ubicación.
  */
 export function resumenPorUbicacion(filtro = 'todo') {
   track()
   const porUbi = new Map()
-  const get = (id) => {
+  const get = (ubicacionId) => {
+    const id = sitioDe(ubicacionId)?.id ?? ubicacionId
     let a = porUbi.get(id)
     if (!a) {
       a = vacio()
@@ -96,14 +98,14 @@ export function resumenPorUbicacion(filtro = 'todo') {
     if (m.cantidadActual < m.minimo) a.bajoMinimo += 1
   }
 
-  const ubicaciones = listUbicaciones()
+  const ubicaciones = listSitios()
   const conocidas = new Set(ubicaciones.map((u) => u.id))
   const filas = ubicaciones.map((u) => ({ id: u.id, nombre: u.nombre, tipo: u.tipo, lat: u.lat, lng: u.lng })).map(
     (u) => armar(u, porUbi.get(u.id) ?? vacio(), filtro),
   )
   // Ubicaciones referenciadas por datos pero ya inactivas/desconocidas: se suman para no perder valor del total.
   for (const [id, a] of porUbi) {
-    if (!conocidas.has(id)) filas.push(armar({ id, nombre: id, tipo: 'otro' }, a, filtro))
+    if (!conocidas.has(id)) filas.push(armar({ id, nombre: getUbicacion(id)?.nombre ?? id, tipo: getUbicacion(id)?.tipo ?? 'otro' }, a, filtro))
   }
   return filas
 }

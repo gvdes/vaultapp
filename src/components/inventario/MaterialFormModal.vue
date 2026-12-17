@@ -39,12 +39,7 @@
       <AppField label="Garantía (meses)">
         <input v-model="garantiaMeses" type="number" min="0" :class="inputClass" :disabled="catalogoBloqueado" />
       </AppField>
-      <AppField label="Ubicación">
-        <select v-model="ubicacionId" :class="selectClass">
-          <option value="">— Selecciona —</option>
-          <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-        </select>
-      </AppField>
+      <UbicacionSelect v-model="ubicacionId" label="Ubicación" />
       <template v-if="!material && Number(cantidadActual) > 0">
         <AppField label="Proveedor">
           <input v-model="proveedorInicial" :class="inputClass" />
@@ -78,7 +73,8 @@ import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
-import { listFamilias, listUbicaciones } from 'src/lib/inventario/comunes'
+import { listFamilias } from 'src/lib/inventario/comunes'
+import UbicacionSelect from './UbicacionSelect.vue'
 import { addMaterial, updateMaterial, registrarEntrada } from 'src/lib/inventario/mantenimiento'
 import { useAuth } from 'src/lib/auth'
 import { canEditCompra } from 'src/lib/access'
@@ -119,7 +115,6 @@ const ejemploDescripcion = computed(() =>
 const saving = ref(false)
 
 const familias = computed(() => listFamilias('mantenimiento'))
-const ubicaciones = computed(() => listUbicaciones())
 
 async function handleSubmit() {
   if (!nombre.value.trim()) {

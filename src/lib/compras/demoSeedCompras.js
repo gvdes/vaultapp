@@ -1,4 +1,5 @@
 import { isComunesCacheReady, loadComunesCache } from '../inventario/comunes'
+import { comprasActivo } from '../modulos'
 import {
   addCotizacion,
   addParticipante,
@@ -98,6 +99,9 @@ export async function sembrarComprasDemo() {
     const aprobFin2 = { nombre: fin2.nombre, correo: fin2.correo } // tope $10,000
     const TES = tesoreria.nombre
     const CXP = cuentas.nombre
+
+    // Fase 1 «solo inventario» (VITE_MODULO_COMPRAS=false): solo se siembra el Directorio; sin requisiciones, proveedores ni correos de Compras.
+    if (!comprasActivo()) return
 
     // ---------------------------------------------------------------------------------------------------------------
     // Catálogo de proveedores (FICTICIOS: razones sociales «DEMO», RFC y CLABE inventados con formato y dígito verificador válidos)

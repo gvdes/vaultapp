@@ -7,7 +7,8 @@
         <p class="mt-1"><code class="rounded bg-surface px-1 text-text">nombre</code>, <code class="rounded bg-surface px-1 text-text">correo</code>, <code class="rounded bg-surface px-1 text-text">área</code>, <code class="rounded bg-surface px-1 text-text">sucursal</code>, <code class="rounded bg-surface px-1 text-text">puesto</code>, <code class="rounded bg-surface px-1 text-text">roles</code></p>
         <p class="mt-1.5">
           Nombre y correo son obligatorios. La sucursal debe llamarse igual que en el catálogo de la app. En <b>roles</b> separa con punto y coma (ej.
-          <code class="rounded bg-surface px-1 text-text">finanzas; solicitante</code>); si va vacío se asigna Solicitante. Acepta archivos de Excel guardados como CSV (comas o punto y coma).
+          <code class="rounded bg-surface px-1 text-text">finanzas; solicitante</code>); si va vacío se asigna Solicitante.
+          <template v-if="esAdquisiciones"><b>Adquisiciones solo importa solicitantes</b>: las filas con otro rol no se importan (verás el motivo) y el resto sí. </template>Acepta archivos de Excel guardados como CSV (comas o punto y coma).
         </p>
         <button type="button" class="mt-2 font-bold text-vz-blue hover:underline" @click="descargarPlantilla">Descargar plantilla CSV</button>
       </div>
@@ -106,12 +107,13 @@ import { useToast } from 'src/composables/useToast'
 import { useAuth } from 'src/lib/auth'
 import { bump } from 'src/lib/reactive'
 import { addParticipante, getParticipantePorCorreo, updateParticipante } from 'src/lib/compras'
-import { AVISO_SOLO_DIRECCION, PLANTILLA_CSV, ROL_CORTO, asegurarPersistido, correoValido, leerArchivoTexto, normalizar, parseCsv, pistasCorreo, rolDesdeTexto, tieneRolSoloDireccion, ubicacionPorNombre } from './directorioUtils'
+import { PLANTILLA_CSV, ROL_CORTO, asegurarPersistido, clasificarFilaCsv, correoValido, leerArchivoTexto, normalizar, parseCsv, pistasCorreo, rolDesdeTexto, ubicacionPorNombre } from './directorioUtils'
 
 const emit = defineEmits(['close', 'imported'])
 const toast = useToast()
 const { user } = useAuth()
-const esAdmin = computed(() => user.value?.role === 'admin')
+const rol = computed(() => user.value?.role)
+const esAdquisiciones = computed(() => rol.value === 'adquisiciones')
 
 const MAX_FILAS = 500
 
@@ -245,26 +247,7 @@ async function onArchivo(ev) {
 
 /** Estado de cada fila contra el directorio actual (depende de la casilla "actualizar existentes"). */
 const filas = computed(() =>
-  base.value.map((f) => {
-    if (f.errores.length > 0) return { ...f, estado: 'error' }
-    // Roles de aprobación, tesorería, dirección y compras: solo Dirección los asigna (también lo impone la base).
-    if (!esAdmin.value && tieneRolSoloDireccion(f.roles)) return { ...f, estado: 'error', errores: [AVISO_SOLO_DIRECCION] }
-    const existente = getParticipantePorCorreo(f.correo)
-    if (existente) {
-      if (!esAdmin.value && tieneRolSoloDireccion(existente.roles)) {
-        return { ...f, estado: 'duplicado', existente, avisos: [...f.avisos, 'Ya existe con un rol que solo Dirección modifica: se omite.'] }
-      }
-      const copia = { ...f, estado: actualizar.value ? 'actualizar' : 'duplicado', existente, avisos: [...f.avisos] }
-      copia.avisos.unshift(`Ya está en el directorio como ${existente.nombre}${existente.activo ? '' : ' (desactivado)'}.`)
-      return copia
-    }
-    const copia = { ...f, estado: 'nuevo', avisos: [...f.avisos] }
-    if (!f.rolesDeclarados || f.roles.length === 0) {
-      copia.roles = ['solicitante']
-      copia.avisos.push('Sin roles: se asigna Solicitante.')
-    }
-    return copia
-  }),
+  base.value.map((f) => clasificarFilaCsv(f, { role: rol.value, actualizar: actualizar.value, existente: f.correo ? getParticipantePorCorreo(f.correo) : undefined })),
 )
 
 const vista = computed(() => filas.value.slice(0, 200))

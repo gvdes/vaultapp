@@ -2,7 +2,7 @@ import { defineConfig } from '#q-app/wrappers'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(() => ({
-  boot: ['theme', 'charts', 'auth'],
+  boot: ['theme', 'charts', 'modulos', 'auth'],
 
   css: ['app.css'],
 

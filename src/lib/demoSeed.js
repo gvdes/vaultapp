@@ -8,9 +8,11 @@ import { registrarCargoPerdida } from './inventario/cargosPerdida'
 import { calcularValorDepreciado } from './inventario/depreciacion'
 import { sembrarAuditoriasDemo } from './demoSeedAuditorias'
 import { sembrarComprasDemo } from './compras/demoSeedCompras'
+import { sembrarBajasDemo } from './demoSeedBajas'
 import { registrarResponsiva } from './inventario/responsivas'
 import { toLocalDateString } from './dateUtils'
 import { registrarIntentoBorrado } from './bitacora'
+import { sembrarArbolDemo } from './demoSeedArbol'
 
 /** Foto de ejemplo (dibujo SVG de una laptop) como data URI, con una leyenda de condición distinta por entrega. */
 function fotoLaptopSvg(leyenda, rayon) {
@@ -231,6 +233,11 @@ export async function cargarDatosDeEjemplo() {
   })
 
   await sembrarComprasDemo()
+  // Baja de personal (Fase 1): personas del Directorio con sus equipos, una persona con dos equipos para el asistente y dos bajas con adeudo.
+  await sembrarBajasDemo()
+
+  // Árbol de ubicaciones (pisos, bodegas, anaqueles), equipos en nodos hijos y responsables del Directorio; deja unos equipos con solo texto libre para el panel de vinculación.
+  await sembrarArbolDemo()
 
   bump()
 }

@@ -14,6 +14,14 @@
           Importar compras
         </button>
         <button
+          v-if="!familiaId && editor && sinVinculoN > 0"
+          type="button"
+          class="flex h-9 items-center gap-1.5 rounded-lg border border-vz-warning/40 bg-vz-warning/10 px-3 text-[13px] font-bold text-vz-warning hover:bg-vz-warning/20"
+          @click="verSinVinculo = true"
+        >
+          Sin persona vinculada ({{ sinVinculoN }})
+        </button>
+        <button
           v-if="!familiaId && verCargosPerdida"
           type="button"
           class="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-bold text-text hover:bg-surface-hover"
@@ -87,6 +95,7 @@
     </div>
 
     <CargosPerdidaPanel v-if="verCargos" tipo="sistemas" @close="verCargos = false" />
+    <EquiposSinVinculoPanel v-if="verSinVinculo" dominio="sistemas" @close="verSinVinculo = false" @changed="refresh" />
     <ImportarComprasPanel v-if="verImportar" :dominio="dominioImportar" @close="verImportar = false" @imported="refresh" />
     <ReporteAltasPanel v-if="verReporteAltas" dominio="sistemas" @close="verReporteAltas = false" />
   </div>
@@ -106,6 +115,8 @@ import FamiliaCard from 'components/FamiliaCard.vue'
 import PrintButton from 'components/PrintButton.vue'
 import EquiposTable from 'components/inventario/EquiposTable.vue'
 import CargosPerdidaPanel from 'components/inventario/CargosPerdidaPanel.vue'
+import EquiposSinVinculoPanel from 'components/inventario/EquiposSinVinculoPanel.vue'
+import { equiposSinVinculo } from 'src/lib/inventario/responsables'
 import ImportarComprasPanel from 'components/inventario/ImportarComprasPanel.vue'
 import ReporteAltasPanel from 'components/inventario/ReporteAltasPanel.vue'
 import RecepcionesPendientesBanner from 'components/inventario/RecepcionesPendientesBanner.vue'
@@ -135,6 +146,8 @@ const queryStr = (v) => (typeof v === 'string' && v ? v : Array.isArray(v) && ty
 const highlightId = computed(() => queryStr(route.query.highlight))
 const familiaId = ref(queryStr(route.query.familia))
 const verCargos = ref(false)
+const verSinVinculo = ref(false)
+const sinVinculoN = computed(() => equiposSinVinculo('sistemas').length)
 const verImportar = ref(false)
 const verReporteAltas = ref(false)
 

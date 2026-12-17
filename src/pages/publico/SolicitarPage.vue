@@ -74,12 +74,7 @@
             <AppField label="Tu nombre">
               <input v-model="solicitanteNombre" :class="inputClass" placeholder="Nombre completo" />
             </AppField>
-            <AppField label="Tu sucursal / área">
-              <select v-model="ubicacionId" :class="selectClass">
-                <option value="">— Selecciona —</option>
-                <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-              </select>
-            </AppField>
+            <UbicacionSelect v-model="ubicacionId" label="Tu sucursal / área" />
             <AppField :label="tipo === 'sistemas' ? 'Tipo de equipo' : 'Clasificación'">
               <select v-model="familiaId" :class="selectClass">
                 <option value="">— Selecciona —</option>
@@ -115,7 +110,8 @@ import ThemeToggle from 'components/ThemeToggle.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
 import { useToast } from 'src/composables/useToast'
-import { loadComunesCache, isComunesCacheReady, listFamilias, listUbicaciones } from 'src/lib/inventario/comunes'
+import { loadComunesCache, isComunesCacheReady, listFamilias } from 'src/lib/inventario/comunes'
+import UbicacionSelect from 'components/inventario/UbicacionSelect.vue'
 import { crearSolicitud } from 'src/lib/inventario/solicitudes'
 
 const toast = useToast()
@@ -138,7 +134,6 @@ const cantidad = ref('1')
 const saving = ref(false)
 const enviada = ref(false)
 
-const ubicaciones = computed(() => listUbicaciones())
 const familias = computed(() => listFamilias(tipo.value))
 
 function handleTipo(t) {

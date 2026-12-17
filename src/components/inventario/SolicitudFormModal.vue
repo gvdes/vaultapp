@@ -41,12 +41,7 @@
           <option v-for="f in familias" :key="f.id" :value="f.id">{{ f.nombre }}</option>
         </select>
       </AppField>
-      <AppField label="Sucursal / área">
-        <select v-model="ubicacionId" :class="selectClass">
-          <option value="">— Selecciona —</option>
-          <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-        </select>
-      </AppField>
+      <UbicacionSelect v-model="ubicacionId" label="Sucursal / área" />
       <AppField label="Solicita">
         <input v-model="solicitanteNombre" :class="inputClass" />
       </AppField>
@@ -82,7 +77,8 @@ import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
-import { listFamilias, listUbicaciones } from 'src/lib/inventario/comunes'
+import { listFamilias } from 'src/lib/inventario/comunes'
+import UbicacionSelect from './UbicacionSelect.vue'
 import { crearSolicitud } from 'src/lib/inventario/solicitudes'
 import { useToast } from 'src/composables/useToast'
 
@@ -99,7 +95,6 @@ const descripcion = ref('')
 const cantidad = ref('1')
 const saving = ref(false)
 
-const ubicaciones = computed(() => listUbicaciones())
 const familias = computed(() => listFamilias(tipo.value))
 
 const handleTipo = (t) => {

@@ -1,9 +1,14 @@
 // Genera una demo de UN SOLO ARCHIVO HTML (todo inline: JS, CSS, fuentes e imágenes) para abrirla o publicarla
 // sin servidor ni instalación. Modo demo con datos de ejemplo cargados automáticamente.
-//   npm run build:demo   →   dist/demo/demo.html
+//   npm run build:demo             →   dist/demo/demo.html (demo completo, con Compras)
+//   npm run build:demo:inventario  →   dist/demo/demo_solo_inventario.html (Fase 1: VITE_MODULO_COMPRAS=false, sin Compras)
+// Cada ejecución copia además su archivo a ../demo/ (demo/demo.html y demo/demo_solo_inventario.html).
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+
+const soloInventario = process.argv.includes('--solo-inventario')
+const nombreSalida = soloInventario ? 'demo_solo_inventario.html' : 'demo.html'
 
 const env = {
   ...process.env,
@@ -12,6 +17,8 @@ const env = {
   VITE_ALLOW_DEMO: 'true',
   VITE_ROUTER_MODE: 'memory',
   VITE_AUTO_SEED: 'true',
+  // Interruptor del módulo de Compras Indirectas (lib/modulos.js): la demo solo inventario lo apaga.
+  VITE_MODULO_COMPRAS: soloInventario ? 'false' : 'true',
   // Sin backend: la demo es 100 % local aunque el equipo tenga un .env con VITE_API_URL o Supabase.
   VITE_API_URL: '',
   VITE_SUPABASE_URL: '',
@@ -46,5 +53,11 @@ html = html.replace('<!--APP_SCRIPT-->', '')
 html = html.replace('</body>', () => `<script type="module">${scripts[0]}</script></body>`)
 
 fs.mkdirSync('dist/demo', { recursive: true })
-fs.writeFileSync('dist/demo/demo.html', html)
-console.log(`\nDemo generada: dist/demo/demo.html (${(html.length / 1024 / 1024).toFixed(2)} MB)`)
+fs.writeFileSync(`dist/demo/${nombreSalida}`, html)
+console.log(`\nDemo generada: dist/demo/${nombreSalida} (${(html.length / 1024 / 1024).toFixed(2)} MB)`)
+
+// Copia a la carpeta demo/ de la raíz del proyecto (la que se entrega), junto a la otra demo.
+const destino = path.resolve('..', 'demo')
+fs.mkdirSync(destino, { recursive: true })
+fs.writeFileSync(path.join(destino, nombreSalida), html)
+console.log(`Copiada a ${path.join('demo', nombreSalida)}`)

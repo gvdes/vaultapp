@@ -9,7 +9,7 @@ import { getAlertasControl, getIndicadoresControl } from './inventario/alertasCo
 export function getAlertasRol(role, ubicacionId) {
   const alc = role ? alcanceAlertas(role) : null
   if (!alc) return []
-  let alertas = getAlertasControl(ubicacionId, { incluirCompras: alc.compras, dominio: alc.dominio })
+  let alertas = getAlertasControl(ubicacionId, { incluirCompras: alc.compras, incluirAdeudos: alc.adeudos, dominio: alc.dominio })
   if (!alc.inventario) alertas = alertas.filter((a) => a.origen === 'compras')
   const reglas = alc.reglas
   if (reglas) alertas = alertas.filter((a) => reglas.includes(a.regla))

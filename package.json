@@ -9,9 +9,12 @@
     "dev": "quasar dev",
     "build": "quasar build",
     "build:demo": "node scripts/build-demo.mjs",
+    "build:demo:inventario": "node scripts/build-demo.mjs --solo-inventario",
     "postinstall": "quasar prepare",
     "test:api": "node scripts/test-apiClient.mjs",
-    "test:compras": "node scripts/test-compras-local.mjs"
+    "test:compras": "node scripts/test-compras-local.mjs",
+    "test:ubicaciones": "node scripts/test-ubicaciones-local.mjs",
+    "test:inventario": "node scripts/test-inventario-fase1.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^1.16.0",

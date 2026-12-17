@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../supabase'
 import { loadAllCaches } from '../dataSync'
-import { getFamilia, getUbicacion } from './comunes'
+import { getFamilia, nombreUbicacion } from './comunes'
 import { getEquipo } from './sistemas'
 import { getMaterial } from './mantenimiento'
 import {
@@ -107,7 +107,7 @@ export async function fetchAuditoriaPublica(token) {
   return {
     id: a.id,
     estado: a.estado,
-    sucursal: getUbicacion(a.ubicacionId)?.nombre ?? a.ubicacionId,
+    sucursal: nombreUbicacion(a.ubicacionId, a.ubicacionId),
     tipo: a.tipo,
     modalidad: a.modalidad,
     alcance: a.alcance,

@@ -1,4 +1,4 @@
-// Pruebas unitarias del cliente de la API (src/lib/) contra un servidor HTTP falso. Sin dependencias nuevas:
+// Pruebas unitarias del cliente de la API (src/lib/apiClient.js) contra un servidor HTTP falso. Sin dependencias nuevas:
 // compila el .js con esbuild (viene con Vite) y lo carga en Node.   Uso:  npm run test:api
 import http from 'node:http'
 import fs from 'node:fs'

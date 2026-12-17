@@ -1,5 +1,7 @@
+import { MSG_MANTENIMIENTO_SOLO_COLABORADORES, MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES, MSG_PERFIL_SOLO_LECTURA_MANTENIMIENTO, ROLES_SOLO_DIRECCION, canAssignRoles, canManageParticipante } from 'src/lib/access'
 import { ROLES_PARTICIPANTE, comprasModoLocal, getParticipante, listParticipantes, loadParticipantesCache } from 'src/lib/compras'
-import { listUbicaciones } from 'src/lib/inventario/comunes'
+import { comprasActivo } from 'src/lib/modulos'
+import { listSitios } from 'src/lib/inventario/comunes'
 
 /** Minúsculas, sin acentos ni espacios repetidos (para comparar y buscar). */
 export function normalizar(s) {
@@ -92,6 +94,10 @@ export const ROLES_CRITICOS = [
   { id: 'mantenimiento', consecuencia: 'nadie confirmaría las recepciones de Mantenimiento' },
 ]
 
+/** Roles críticos que solo importan con el módulo de Compras encendido: con Compras apagado (Fase 1) no se muestran en la cobertura ni en los avisos de baja. */
+const ROLES_CRITICOS_SOLO_COMPRAS = ['finanzas', 'comprador', 'tesoreria', 'cuentas_por_pagar']
+const criticosVigentes = () => (comprasActivo() ? ROLES_CRITICOS : ROLES_CRITICOS.filter((c) => !ROLES_CRITICOS_SOLO_COMPRAS.includes(c.id)))
+
 export function esRolCritico(r) {
   return ROLES_CRITICOS.some((c) => c.id === r)
 }
@@ -108,7 +114,7 @@ export function titularesActivos(rol, excluirId) {
 export function criticosUnicos(p, rolesQueQuedan) {
   if (!p.activo) return []
   const out = []
-  for (const c of ROLES_CRITICOS) {
+  for (const c of criticosVigentes()) {
     if (!p.roles.includes(c.id)) continue
     if (rolesQueQuedan && rolesQueQuedan.includes(c.id)) continue
     if (titularesActivos(c.id, p.id).length === 0) out.push({ id: c.id, label: ROL_CORTO[c.id], consecuencia: c.consecuencia })
@@ -118,14 +124,14 @@ export function criticosUnicos(p, rolesQueQuedan) {
 
 /** Cobertura de cada rol crítico (cuántas personas activas lo tienen). */
 export function coberturaCritica() {
-  return ROLES_CRITICOS.map((c) => ({ id: c.id, label: ROL_CORTO[c.id], n: titularesActivos(c.id).length }))
+  return criticosVigentes().map((c) => ({ id: c.id, label: ROL_CORTO[c.id], n: titularesActivos(c.id).length }))
 }
 
 /** Busca una ubicación del catálogo por nombre (sin acentos ni mayúsculas); acepta coincidencia exacta o contenida única. */
 export function ubicacionPorNombre(texto) {
   const q = normalizar(texto)
   if (!q) return undefined
-  const todas = listUbicaciones()
+  const todas = listSitios()
   const exacta = todas.find((u) => normalizar(u.nombre) === q || normalizar(u.id) === q)
   if (exacta) return exacta
   const parecidas = todas.filter((u) => normalizar(u.nombre).includes(q) || q.includes(normalizar(u.nombre)))
@@ -209,7 +215,7 @@ export const PLANTILLA_CSV =
   '"Otra Persona","otra.persona@empresa.mx","Finanzas","","Analista","finanzas; solicitante"\n'
 
 /**
- * Con Supabase, un UPDATE que la política RLS no permite NO da error (afecta 0 filas) y la caché local quedaría mal.
+ * Con el servidor real, un cambio que el rol no puede hacer puede no dar error (afecta 0 filas) y la caché local quedaría mal.
  * Tras guardar, se vuelve a leer la tabla y se comprueba que el cambio realmente quedó; si no, se avisa con claridad.
  */
 export async function asegurarPersistido(id, esperado) {
@@ -224,14 +230,56 @@ export async function asegurarPersistido(id, esperado) {
     k === 'roles' ? JSON.stringify([...a].sort()) === JSON.stringify([...(b ?? [])].sort()) : (a ?? '') === (b ?? '')
   const falla = !real || Object.entries(esperado).some(([k, v]) => !igual(k, v, (real)[k]))
   if (falla) {
-    throw new Error('El cambio no quedó guardado en la base de datos: tu rol no tiene permiso para editar el directorio en Supabase. Avisa a Desarrollo (falta ajustar la política de cmp_participantes).')
+    throw new Error('El cambio no quedó guardado: tu rol no tiene permiso para hacer ese cambio en el directorio. Avisa a Desarrollo si crees que debería tenerlo.')
   }
 }
 
-/** Roles que mueven dinero o autorizan: solo Dirección los asigna o quita (trigger en la base, migraciones 018, 019 y 022; 'ceo' queda por compatibilidad). El tope de aprobación también es solo de Dirección. */
-export const ROLES_SOLO_DIRECCION = ['finanzas', 'tesoreria', 'cuentas_por_pagar', 'direccion', 'ceo', 'comprador']
+/** Roles que mueven dinero o autorizan: solo Dirección los asigna o quita (la lista vive en `lib/access.js`). El tope de aprobación también es solo de Dirección. */
+export { ROLES_SOLO_DIRECCION }
 export const AVISO_SOLO_DIRECCION = 'Solo Dirección asigna roles de aprobación, tesorería y compras.'
+export const AVISO_ADQUISICIONES_SOLO_SOLICITANTES = 'Adquisiciones solo administra a los solicitantes (líderes de área); los demás perfiles los administra Dirección, Talento o Soporte.'
 
 export function tieneRolSoloDireccion(roles) {
   return roles.some((r) => ROLES_SOLO_DIRECCION.includes(r))
+}
+
+/** Mensaje de por qué el rol no puede asignar esos roles (para el CSV y el formulario). */
+export function motivoRolesNoAsignables(role) {
+  if (role === 'mantenimiento') return MSG_MANTENIMIENTO_SOLO_COLABORADORES
+  return role === 'adquisiciones' ? AVISO_ADQUISICIONES_SOLO_SOLICITANTES : AVISO_SOLO_DIRECCION
+}
+
+/** Texto de solo lectura de una persona que el rol no puede administrar. */
+export function textoSoloLectura(role) {
+  if (role === 'mantenimiento') return MSG_PERFIL_SOLO_LECTURA_MANTENIMIENTO
+  return role === 'adquisiciones' ? MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES : 'Solo Dirección lo edita o desactiva.'
+}
+
+/**
+ * Estado de una fila del CSV de importación según el rol de quien importa (función pura: `existente` es la persona con ese correo, si la hay).
+ * Adquisiciones solo importa solicitantes: la fila con cualquier otro rol (o que ya existe con otros roles) NO se importa y dice por qué; el resto sí.
+ * @param {{ errores: string[], avisos: string[], roles: string[], rolesDeclarados: boolean }} f
+ * @param {{ role?: string, actualizar?: boolean, existente?: object }} ctx
+ */
+export function clasificarFilaCsv(f, ctx) {
+  const { role, actualizar = false, existente } = ctx
+  if (f.errores.length > 0) return { ...f, estado: 'error' }
+  const ids = ROLES_PARTICIPANTE.map((r) => r.id)
+  if (f.roles.length > 0 && !canAssignRoles(role ?? '', f.roles, ids)) {
+    return { ...f, estado: 'error', errores: [motivoRolesNoAsignables(role)] }
+  }
+  if (existente) {
+    if (!canManageParticipante(role ?? '', existente)) {
+      return { ...f, estado: 'duplicado', existente, avisos: [...f.avisos, role === 'mantenimiento' ? `Ya existe con otros roles. ${MSG_PERFIL_SOLO_LECTURA_MANTENIMIENTO}` : role === 'adquisiciones' ? `Ya existe con otros roles. ${MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES}` : 'Ya existe con un rol que solo Dirección modifica: se omite.'] }
+    }
+    const copia = { ...f, estado: actualizar ? 'actualizar' : 'duplicado', existente, avisos: [...f.avisos] }
+    copia.avisos.unshift(`Ya está en el directorio como ${existente.nombre}${existente.activo ? '' : ' (desactivado)'}.`)
+    return copia
+  }
+  const copia = { ...f, estado: 'nuevo', avisos: [...f.avisos] }
+  if (!f.rolesDeclarados || f.roles.length === 0) {
+    copia.roles = ['solicitante']
+    copia.avisos.push('Sin roles: se asigna Solicitante.')
+  }
+  return copia
 }

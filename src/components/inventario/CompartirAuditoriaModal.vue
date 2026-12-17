@@ -62,7 +62,7 @@ import QRCode from 'qrcode'
 import AppModal from 'components/AppModal.vue'
 import { inputClass } from 'components/formClasses'
 import { useToast } from 'src/composables/useToast'
-import { getUbicacion } from 'src/lib/inventario/comunes'
+import { nombreUbicacion } from 'src/lib/inventario/comunes'
 import { auditoriaLink, TIPO_AUDITORIA_LABEL } from 'src/lib/inventario/auditorias'
 
 const props = defineProps({ auditoria: { type: Object, required: true } })
@@ -70,7 +70,7 @@ const emit = defineEmits(['close'])
 
 const toast = useToast()
 const link = computed(() => auditoriaLink(props.auditoria))
-const sucursal = computed(() => getUbicacion(props.auditoria.ubicacionId)?.nombre ?? props.auditoria.ubicacionId)
+const sucursal = computed(() => nombreUbicacion(props.auditoria.ubicacionId, props.auditoria.ubicacionId))
 const copiado = ref(false)
 const qr = ref(null)
 

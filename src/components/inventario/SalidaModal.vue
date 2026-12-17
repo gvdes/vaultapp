@@ -1,7 +1,7 @@
 <template>
   <AppModal :title="`${traslado ? 'Trasladar a sucursal' : 'Registrar salida'} · ${material.nombre}`" @close="emit('close')">
     <p class="mb-3 text-[12px] text-text-muted">
-      Existencia actual: {{ material.cantidadActual }} {{ material.unidadMedida }} · en {{ getUbicacion(material.ubicacionId)?.nombre ?? 'sin ubicación' }}
+      Existencia actual: {{ material.cantidadActual }} {{ material.unidadMedida }} · en {{ nombreUbicacion(material.ubicacionId, 'sin ubicación') }}
     </p>
     <div class="mb-3 grid grid-cols-2 gap-2">
       <button
@@ -29,12 +29,12 @@
         <input v-model="cantidad" type="number" min="1" :max="material.cantidadActual" :class="inputClass" />
       </AppField>
       <div class="col-span-2">
-        <AppField :label="traslado ? 'Sucursal / área que lo recibe' : 'Sucursal / área destino (opcional)'">
-          <select v-model="ubicacionDestinoId" :class="selectClass">
-            <option value="">— Selecciona —</option>
-            <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-          </select>
-        </AppField>
+        <UbicacionSelect
+          v-model="ubicacionDestinoId"
+          :label="traslado ? 'Sucursal / área que lo recibe' : 'Sucursal / área destino (opcional)'"
+          :excluir="traslado && material.ubicacionId ? [material.ubicacionId] : []"
+          :clearable="!traslado"
+        />
       </div>
       <AppField label="Quién solicitó">
         <input v-model="quienSolicito" :class="inputClass" />
@@ -62,7 +62,8 @@ import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
-import { getUbicacion, listUbicaciones, UBICACION_STOCK_MAESTRO } from 'src/lib/inventario/comunes'
+import { nombreUbicacion, UBICACION_STOCK_MAESTRO } from 'src/lib/inventario/comunes'
+import UbicacionSelect from './UbicacionSelect.vue'
 import { registrarSalida, trasladarMaterial } from 'src/lib/inventario/mantenimiento'
 import { todayLocalDateString } from 'src/lib/dateUtils'
 import { useToast } from 'src/composables/useToast'
@@ -73,7 +74,6 @@ const emit = defineEmits(['close', 'saved'])
 const toast = useToast()
 // Lo que sale del stock maestro normalmente se TRASLADA a una sucursal; lo que ya está en una sucursal normalmente se consume.
 const traslado = ref(props.material.ubicacionId === UBICACION_STOCK_MAESTRO)
-const ubicaciones = computed(() => listUbicaciones().filter((u) => !traslado.value || u.id !== props.material.ubicacionId))
 const fecha = ref(todayLocalDateString())
 const cantidad = ref('1')
 const motivo = ref('')
@@ -109,7 +109,7 @@ async function handleSubmit() {
         quienEntrego: props.quienEntrego,
         motivo: motivo.value || undefined,
       })
-      toast(`Trasladado: ${cant} ${props.material.unidadMedida} a ${getUbicacion(ubicacionDestinoId.value)?.nombre ?? 'destino'}.`)
+      toast(`Trasladado: ${cant} ${props.material.unidadMedida} a ${nombreUbicacion(ubicacionDestinoId.value, 'destino')}.`)
       emit('saved')
       emit('close')
       return

@@ -1,4 +1,6 @@
 
+import { comprasActivo } from './modulos'
+
 /** @typedef {'edit' | 'view'} AccessLevel */
 
 /**
@@ -74,6 +76,7 @@ export function canEditCompra(role) {
 
 /** Entra al módulo de Compras de la plataforma. */
 export function canViewCompras(role) {
+  if (!comprasActivo()) return false // Fase 1 «solo inventario»: el módulo está apagado (lib/modulos.js)
   return role === 'adquisiciones' || role === 'finanzas' || role === 'tesoreria' || role === 'cuentas_por_pagar' || role === 'admin' || role === 'capturista' || role === 'mantenimiento'
 }
 
@@ -105,6 +108,7 @@ export function canRegistrarPago(role) {
 
 /** Ve el catálogo: Adquisiciones, Finanzas, Tesorería, Cuentas por pagar y Dirección. Nadie más (ni por menú ni por URL). */
 export function canViewProveedores(role) {
+  if (!comprasActivo()) return false // el catálogo de proveedores es parte de Compras: apagado con el módulo
   return role === 'admin' || role === 'adquisiciones' || role === 'finanzas' || role === 'tesoreria' || role === 'cuentas_por_pagar'
 }
 
@@ -151,9 +155,78 @@ export function canConfirmRecepcion(role, tipo) {
 
 // ---- Directorio, responsivas y bitácora ----
 
-/** Alta/edición/desactivación de colaboradores del directorio (de aquí salen solicitantes, responsables y correos). */
+/**
+ * Entra a las acciones del directorio (alta, importar, editar, baja). Dirección, Talento y Soporte administran a todos (con las reservas de
+ * `canManageParticipante`); Adquisiciones SOLO a los solicitantes (líderes de área). Qué personas puede tocar cada rol lo decide `canManageParticipante`.
+ */
 export function canManageDirectorio(role) {
-  return role === 'admin' || role === 'talento' || role === 'capturista'
+  return role === 'admin' || role === 'talento' || role === 'capturista' || role === 'adquisiciones' || role === 'mantenimiento'
+}
+
+/** Roles que mueven dinero o autorizan: solo Dirección los asigna o quita (trigger en la base, migraciones 018, 019 y 022; 'ceo' queda por compatibilidad). El tope de aprobación también es solo de Dirección. */
+export const ROLES_SOLO_DIRECCION = ['finanzas', 'tesoreria', 'cuentas_por_pagar', 'direccion', 'ceo', 'comprador']
+
+/** Mensaje del servidor cuando Adquisiciones intenta administrar a alguien que no es solo solicitante. */
+export const MSG_ADQUISICIONES_SOLO_SOLICITANTES = 'Adquisiciones solo administra a los solicitantes (líderes de área); los demás perfiles los administra Dirección, Talento o Soporte.'
+/** Explicación en la lista cuando Adquisiciones ve (sin poder editar) a una persona con otros roles. */
+export const MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES = 'Solo Dirección, Talento o Soporte administran este perfil.'
+
+/** Mensaje cuando Mantenimiento intenta administrar a alguien que no es colaborador ni solicitante (espeja el texto del servidor). */
+export const MSG_MANTENIMIENTO_SOLO_COLABORADORES = 'Mantenimiento solo administra a colaboradores y solicitantes (sin otros roles de proceso); los demás perfiles los administra Dirección, Talento o Soporte.'
+/** Explicación en la lista cuando Mantenimiento ve (sin poder editar) a una persona con otros roles. */
+export const MSG_PERFIL_SOLO_LECTURA_MANTENIMIENTO = 'Mantenimiento solo administra a colaboradores y solicitantes; este perfil lo administran Dirección, Talento o Soporte.'
+
+/** ¿Es un COLABORADOR (sin roles de proceso) o un solicitante puro? Es lo único que administra Mantenimiento. */
+export function esColaboradorOSolicitante(roles) {
+  return !Array.isArray(roles) || roles.length === 0 || esSoloSolicitante(roles)
+}
+
+/** ¿Los roles son EXACTAMENTE ['solicitante'] (líder de área sin otro perfil)? */
+export function esSoloSolicitante(roles) {
+  return Array.isArray(roles) && roles.length === 1 && roles[0] === 'solicitante'
+}
+
+/**
+ * ¿Este rol de la plataforma puede dar de alta (sin `participante`), editar, cambiar de sucursal, desactivar o reactivar a ese participante del directorio?
+ * - admin (Dirección): a todos.
+ * - talento y capturista (Soporte): a todos salvo quienes tienen roles de aprobación, tesorería, dirección o compras (solo Dirección).
+ * - adquisiciones: SOLO a participantes cuyos roles son exactamente `['solicitante']` (y en el alta solo puede asignar ese rol).
+ * - los demás roles: a nadie.
+ */
+export function canManageParticipante(role, participante) {
+  if (role === 'admin') return true
+  const roles = participante?.roles ?? []
+  if (role === 'talento' || role === 'capturista') return !roles.some((r) => ROLES_SOLO_DIRECCION.includes(r))
+  if (role === 'adquisiciones') return !participante || esSoloSolicitante(roles)
+  // Mantenimiento: COLABORADORES = roles [] o ['solicitante'] (nuevos y viejos); nunca otros roles ni tope (SPEC Fase 1 §3).
+  if (role === 'mantenimiento') return !participante || esColaboradorOSolicitante(roles)
+  return false
+}
+
+/** ¿Puede este rol dar de alta/dejar a una persona SIN ningún rol de proceso (colaborador que solo es responsable de equipos)? Adquisiciones no: solo solicitantes. */
+export function canCrearColaboradorSinRol(role) {
+  return role === 'admin' || role === 'talento' || role === 'capturista' || role === 'mantenimiento'
+}
+
+/** Roles de proceso que este rol de la plataforma puede asignar. `todos` = ids de todos los roles de proceso. */
+export function rolesAsignables(role, todos = []) {
+  if (role === 'admin') return [...todos]
+  if (role === 'talento' || role === 'capturista') return todos.filter((r) => !ROLES_SOLO_DIRECCION.includes(r))
+  if (role === 'adquisiciones' || role === 'mantenimiento') return ['solicitante']
+  return []
+}
+
+/** ¿Puede este rol dejar a un participante con ese conjunto de roles? (todos deben ser asignables). */
+export function canAssignRoles(role, roles, todos = []) {
+  const ok = rolesAsignables(role, todos)
+  // Mantenimiento puede dejar a un colaborador sin roles ([]); los demás roles exigen al menos uno.
+  if (roles.length === 0) return role === 'mantenimiento'
+  return roles.every((r) => ok.includes(r))
+}
+
+/** El tope de aprobación (y los roles críticos) solo los asigna Dirección. */
+export function canSetTopeAprobacion(role) {
+  return role === 'admin'
 }
 
 /** Ve el directorio (lectura). Quien lo administra más quienes lo consultan al comprar/custodiar. */
@@ -184,7 +257,7 @@ export function canViewBitacora(role) {
 
 /**
  * @typedef {'inicio' | 'sistemas' | 'mantenimiento' | 'solicitudes' | 'compras' | 'proveedores' | 'auditorias' | 'directorio' |
- *   'bitacora'} SeccionId
+ *   'bitacora' | 'ubicaciones'} SeccionId
  */
 
 /** Dominios de inventario que el rol puede consultar (admin y los dos operadores como siempre; Adquisiciones en modo existencias). */
@@ -227,6 +300,14 @@ export function inventarioSinDinero(role) {
 /** Ve los cargos por pérdida/robo (descuentos y recuperación de equipo). Adquisiciones no. */
 export function canViewCargosPerdida(role) {
   return role !== 'adquisiciones' && dominiosVisibles(role).length > 0
+}
+
+/**
+ * Árbol de ubicaciones (inv_ubicaciones): lo administran (alta de hijos, edición, mover, baja y reactivación con motivo) Dirección y los dos custodios
+ * del inventario (Soporte y Mantenimiento). El servidor aplica la misma regla (UbicacionesGuard). Los demás perfiles de inventario solo lo consultan en los selectores.
+ */
+export function canManageUbicaciones(role) {
+  return role === 'admin' || role === 'capturista' || role === 'mantenimiento'
 }
 
 /** Mapa/ficha de sucursales y valor de inventario por sucursal: Dirección y los dos operadores (cada uno solo su dominio). */
@@ -284,6 +365,8 @@ export function canViewSeccion(role, id) {
       return canViewDirectorio(role)
     case 'bitacora':
       return canViewBitacora(role)
+    case 'ubicaciones':
+      return canManageUbicaciones(role)
   }
 }
 
@@ -343,6 +426,7 @@ export function pestanasRequisicion(role) {
  * @property {FamiliaTipo} [dominio]
  * @property {boolean} inventario
  * @property {boolean} compras
+ * @property {boolean} [adeudos] - Incluye la alerta «Baja con adeudo sin resolver» (cargos por equipos no devueltos; Dirección y Talento).
  * @property {string[]} [reglas] - Si se indica, solo estas reglas.
  */
 
@@ -370,15 +454,15 @@ const INDICADORES_TODOS = ['exactitud_inventario', 'responsivas_firmadas', 'sucu
 export function alcanceAlertas(role) {
   switch (role) {
     case 'admin':
-      return { inventario: true, compras: true }
+      return { inventario: true, compras: comprasActivo(), adeudos: true }
     case 'capturista':
       return { dominio: 'sistemas', inventario: true, compras: false }
     case 'mantenimiento':
       return { dominio: 'mantenimiento', inventario: true, compras: false }
     case 'finanzas':
-      return { inventario: false, compras: true }
+      return comprasActivo() ? { inventario: false, compras: true } : null // con Compras apagado Finanzas no tiene alertas
     case 'talento':
-      return { dominio: 'sistemas', inventario: true, compras: false, reglas: ['sin_responsiva'] }
+      return { dominio: 'sistemas', inventario: true, compras: false, reglas: ['sin_responsiva', 'baja_adeudo'], adeudos: true }
     default:
       return null // adquisiciones (ve su resumen de stock), tesoreria, cuentas_por_pagar, solicitante
   }
@@ -413,8 +497,11 @@ export function homeSecciones(role) {
     indicadores: indicadoresVisibles(role),
     actividad: false,
     accesos: false,
+    adeudos: role === 'admin' || role === 'talento',
     subtitulo: '',
   }
+  // Fase 1 «solo inventario»: con Compras apagado el Inicio no trae franja, gráfico ni subtítulos de Compras.
+  if (!comprasActivo()) return homeSeccionesSinCompras(role, base)
   switch (role) {
     case 'admin':
       return { ...base, kpisInventario: true, dineroInventario: true, mapa: true, compras: 'completa', comprasGrafico: true, actividad: true, accesos: true, subtitulo: 'Balance general de los inventarios de Sistemas y Mantenimiento.' }
@@ -435,4 +522,54 @@ export function homeSecciones(role) {
     default:
       return { ...base, pendientes: false, subtitulo: 'Levanta una solicitud y consulta su estado.' }
   }
+}
+
+/** Inicio con Compras apagado: lo mismo que cada rol ya veía de inventario, sin nada de Compras (los perfiles de Compras quedan con un Inicio sencillo). */
+function homeSeccionesSinCompras(role, base) {
+  switch (role) {
+    case 'admin':
+      return { ...base, kpisInventario: true, dineroInventario: true, mapa: true, actividad: true, accesos: true, subtitulo: 'Balance general de los inventarios de Sistemas y Mantenimiento.' }
+    case 'capturista':
+      return { ...base, dominio: 'sistemas', kpisInventario: true, dineroInventario: true, mapa: true, actividad: true, accesos: true, subtitulo: 'Tu inventario de Sistemas: valor, alertas y sucursales.' }
+    case 'mantenimiento':
+      return { ...base, dominio: 'mantenimiento', kpisInventario: true, dineroInventario: true, mapa: true, actividad: true, accesos: true, subtitulo: 'Tu inventario de Mantenimiento: existencias, alertas y sucursales.' }
+    case 'adquisiciones':
+      return { ...base, stock: true, subtitulo: 'El stock de los inventarios: existencias, mínimos y máximos. Compras Indirectas no está activo en esta instalación.' }
+    case 'talento':
+      return { ...base, subtitulo: 'Responsivas de equipo, equipos por responsable y bajas con adeudo.' }
+    case 'finanzas':
+      return { ...base, pendientes: false, subtitulo: 'Compras Indirectas no está activo en esta instalación. Consulta el inventario y el Directorio según tu perfil.' }
+    case 'tesoreria':
+    case 'cuentas_por_pagar':
+      return { ...base, pendientes: false, subtitulo: 'Compras Indirectas no está activo en esta instalación, así que por ahora no tienes pantallas de trabajo. Tu acceso queda listo para cuando se habilite.' }
+    default:
+      return { ...base, pendientes: false, subtitulo: 'Levanta una solicitud y consulta su estado.' }
+  }
+}
+
+// ---- Baja de personal y cargos por pérdida (Fase 1 «solo inventario») ----
+
+/** Ve el panel «Bajas con adeudo»: Talento y Dirección lo gestionan; Soporte y Mantenimiento lo consultan (solo lo de su dominio). */
+export function canViewBajasAdeudo(role) {
+  return role === 'admin' || role === 'talento' || role === 'capturista' || role === 'mantenimiento'
+}
+
+/** Cambia el estado de cobro de un cargo (pendiente, descontado en finiquito, pagado, condonado, recuperado) y ajusta el valor cobrado: SOLO Talento y Dirección. */
+export function canResolverCobro(role) {
+  return role === 'admin' || role === 'talento'
+}
+
+/**
+ * Registra la devolución o el cargo de los EQUIPOS en la baja de personal: Dirección y los custodios (cada uno, solo su dominio). Talento es SOLO LECTURA en inventario
+ * (el servidor no le deja escribir equipos, responsivas ni bajas por pérdida): ve el asistente y confirma la baja de la persona cuando los custodios resolvieron todo.
+ */
+export function canEjecutarBajaPersonal(role) {
+  return role === 'admin' || role === 'capturista' || role === 'mantenimiento'
+}
+
+/** ¿Puede este rol resolver (devolución o cargo por no devuelto) un equipo de ese dominio dentro de la baja de personal? Dirección, todos; los custodios, solo el suyo; Talento no (solo lectura). */
+export function canResolverEquipoBaja(role, tipo) {
+  if (role === 'admin') return true
+  const dom = dominioPropio(role)
+  return Boolean(dom) && dom === tipo
 }
