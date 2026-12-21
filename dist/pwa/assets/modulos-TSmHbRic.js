@@ -1,1 +1,0 @@
-import{Wo as e,no as t}from"./index-UZOP4ykM.js";var n=e(async()=>{await t()});export{n as default};

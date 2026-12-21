@@ -1,0 +1,1 @@
+import{Qo as e,lo as t}from"./index-CRKfNX5N.js";var n=e(async()=>{await t()});export{n as default};
