@@ -5,7 +5,7 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
       </svg>
       <p>
-        <b>Modo demostración (sin Supabase):</b> aquí se muestran los 8 usuarios de prueba de la app, <b>solo lectura</b>. Con Supabase configurado esta pantalla lista los perfiles reales (tabla
+        <b>Modo demostración (sin servidor):</b> aquí se muestran los usuarios de prueba de la app, <b>solo lectura</b>. Conectada al servidor, esta pantalla lista las cuentas reales (tabla
         <code class="rounded bg-surface px-1">profiles</code>) y permite cambiar el rol y el nombre.
       </p>
     </div>
@@ -35,7 +35,7 @@
     <div v-if="cargando && perfiles.length === 0" class="rounded-xl border border-border bg-surface p-8 text-center text-[13px] text-text-soft">Cargando usuarios…</div>
     <div v-else-if="perfiles.length === 0 && !error" class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
       <p class="text-[14px] font-bold text-text">Todavía no hay usuarios</p>
-      <p class="mt-1 text-[12.5px] text-text-muted">Crea el primero en Supabase Auth (instrucciones más abajo); aparecerá aquí con rol Solicitante.</p>
+      <p class="mt-1 text-[12.5px] text-text-muted">Crea el primero con el comando de servidor (instrucciones más abajo); aparecerá aquí con el rol que le asignes.</p>
     </div>
 
     <template v-else-if="perfiles.length > 0">
@@ -89,7 +89,7 @@
       <h2 class="text-[13.5px] font-extrabold text-text">¿Qué puede hacer cada rol?</h2>
       <p class="mb-3 text-[12px] text-text-muted">Cada rol actúa en lo suyo: quien compra no custodia el inventario, y quien aprueba no cotiza.</p>
       <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
-        <div v-for="r in ROLES_INFO" :key="r.role" class="rounded-lg border border-border bg-bg p-3">
+        <div v-for="r in rolesVisibles" :key="r.role" class="rounded-lg border border-border bg-bg p-3">
           <p class="text-[13px] font-bold text-text">{{ r.label }} <span class="ml-1 font-mono text-[11px] font-normal text-text-soft">{{ r.role }}</span></p>
           <p class="mt-1 text-[12px] text-text-muted"><b class="text-vz-success">Puede:</b> {{ r.puede }}</p>
           <p class="mt-0.5 text-[12px] text-text-muted"><b class="text-vz-danger">No puede:</b> {{ r.noPuede }}</p>
@@ -100,20 +100,21 @@
     <!-- Cómo crear usuarios -->
     <section class="rounded-xl border border-border bg-surface p-4">
       <h2 class="text-[13.5px] font-extrabold text-text">Cómo crear un usuario nuevo</h2>
-      <p class="mb-2 text-[12px] text-text-muted">Se hace en Supabase, no en esta pantalla (la contraseña nunca pasa por la app).</p>
+      <p class="mb-2 text-[12px] text-text-muted">Se hace en el servidor (Desarrollo TI), no en esta pantalla: la contraseña nunca pasa por la app.</p>
       <ol class="list-decimal space-y-1.5 pl-5 text-[12.5px] text-text-muted">
-        <li>En el panel de Supabase abre <b class="text-text">Authentication → Users → Add user → Create new user</b>.</li>
         <li>
-          En <b class="text-text">Email</b> escribe <code class="rounded bg-bg px-1 text-text">usuario@dga-inventarios.interno</code> (el usuario en minúsculas, sin espacios; es lo que se teclea al entrar) y define una contraseña
-          temporal que le darás en persona.
+          Si la persona aún no está en el <b class="text-text">Directorio</b>, agrégala primero en la pestaña «Directorio» (con su correo y el rol de proceso que cubre, por ejemplo Infraestructura o Mantenimiento).
         </li>
         <li>
-          En <b class="text-text">User Metadata</b> pega:
-          <code class="mt-1 block break-all rounded bg-bg px-2 py-1 text-[11.5px] text-text">{"username": "usuario", "display_name": "Nombre Apellido"}</code>
+          Desarrollo TI crea la cuenta desde la carpeta del backend:
+          <code class="mt-1 block break-all rounded bg-bg px-2 py-1 text-[11.5px] text-text">php artisan dga:usuario crear usuario --nombre="Nombre Apellido" --rol=capturista --generar</code>
+          El rol es <code class="rounded bg-bg px-1 text-text">capturista</code> (Soporte), <code class="rounded bg-bg px-1 text-text">mantenimiento</code>, <code class="rounded bg-bg px-1 text-text">talento</code> o <code class="rounded bg-bg px-1 text-text">admin</code>.
+          Con <code class="rounded bg-bg px-1 text-text">--generar</code> el comando muestra una contraseña temporal una sola vez; se entrega en persona y la persona la cambia.
         </li>
-        <li>La cuenta nace con rol <b class="text-text">Solicitante</b>. Vuelve aquí, pulsa <b class="text-text">Actualizar</b> y asígnale el rol que corresponda.</li>
+        <li>Para ligar la cuenta con su ficha del Directorio: <code class="rounded bg-bg px-1 text-text">php artisan dga:usuario ligar-participante usuario ID_DEL_PARTICIPANTE</code> (o <code class="rounded bg-bg px-1 text-text">--participante=ID</code> al crear la cuenta).</li>
+        <li>Vuelve aquí y pulsa <b class="text-text">Actualizar</b>. El rol se puede ajustar con «Editar»; la persona debe cerrar sesión y volver a entrar.</li>
         <li>
-          Para dar de baja a alguien, cámbialo a Solicitante y bloquéalo en Supabase (<b class="text-text">Ban user</b>). No borres la cuenta: así se conserva quién hizo cada cambio en la bitácora.
+          Para dar de baja una cuenta: <code class="rounded bg-bg px-1 text-text">php artisan dga:usuario desactivar usuario</code>. No se borra: así se conserva quién hizo cada cambio en la bitácora.
         </li>
       </ol>
     </section>
@@ -163,7 +164,8 @@ import { inputClass, selectClass } from 'components/formClasses'
 import { useAuth } from 'src/lib/auth'
 import { useConfirm } from 'src/composables/useConfirm'
 import { useToast } from 'src/composables/useToast'
-import { ROLES_INFO, ROLES_ORDEN, listPerfiles, perfilesSoloLectura, rolLabel, updatePerfil } from 'src/lib/perfiles'
+import { ROLES_INFO, ROLES_ORDEN, ROLES_SOLO_COMPRAS, listPerfiles, perfilesSoloLectura, rolLabel, updatePerfil } from 'src/lib/perfiles'
+import { comprasActivo } from 'src/lib/modulos'
 import { getParticipante, participantesPorRol } from 'src/lib/compras'
 import { textoTope } from './directorioUtils'
 
@@ -184,6 +186,8 @@ const intento = ref(false)
 const guardando = ref(false)
 const errorModal = ref('')
 
+/** Leyenda de roles: con Compras apagado (Fase 1) no se listan los roles que solo existen para comprar. */
+const rolesVisibles = computed(() => (comprasActivo() ? ROLES_INFO : ROLES_INFO.filter((r) => !ROLES_SOLO_COMPRAS.includes(r.role))))
 const aprobadoresDirectorio = computed(() => participantesPorRol('finanzas'))
 /** Con quién está ligado un usuario de Finanzas (sin liga no puede aprobar). */
 function textoLiga(u) {

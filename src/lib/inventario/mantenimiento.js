@@ -2,6 +2,7 @@ import { track } from '../reactive'
 import { supabase, isSupabaseConfigured } from '../supabase'
 import { leerTodo } from '../supabaseTodo'
 import { registrarBitacora, cambios } from '../bitacora'
+import { conReintentos, esConflicto } from './lotes'
 
 /**
  * @typedef {object} Material
@@ -269,6 +270,95 @@ export async function registrarEntrada(input) {
     })
   }
   return entrada
+}
+
+/**
+ * Entradas de varios materiales en pocas peticiones (cargador de inventario existente: «existencia inicial»). Misma regla que `registrarEntrada`
+ * (la entrada sube la existencia del material y guarda su último costo), con un POST por bloque (si el bloque se rechaza, fila por fila) y UNA
+ * actualización por material en lugar de una por entrada. Cada entrada recibe su resultado; una mala no detiene a las demás.
+ * @param {object[]} inputs - Como `registrarEntrada` (`materialId`, `fecha`, `cantidad`…).
+ * @param {{ dormir?: (ms: number) => Promise<void>, onEspera?: (segundos: number, intento: number) => void }} [opts]
+ * @returns {Promise<{ ok: boolean, entrada?: object, error?: Error, conflicto?: boolean }[]>}
+ */
+export async function registrarEntradasLote(inputs, opts = {}) {
+  const now = Date.now()
+  const entradas = inputs.map((input, i) => ({ id: `${now}-${i}-${Math.round(Math.random() * 1e6)}`, ...input, createdAt: now }))
+  const resultados = new Array(entradas.length).fill(null)
+  const aFila = (e) => ({
+    id: e.id,
+    material_id: e.materialId,
+    fecha: e.fecha,
+    cantidad: e.cantidad,
+    costo_unitario: e.costoUnitario ?? null,
+    proveedor: e.proveedor ?? null,
+    proveedor_id: e.proveedorId ?? null,
+    numero_factura: e.numeroFactura ?? null,
+    factura_url: e.facturaUrl ?? null,
+    quien_recibio: e.quienRecibio ?? null,
+    compra_ref: e.compraRef ?? null,
+  })
+  const creadas = []
+  if (isSupabaseConfigured && supabase) {
+    const lote = await conReintentos(() => supabase.from('inv_materiales_entradas').insert(entradas.map(aFila)), opts)
+    if (!lote.error) {
+      entradas.forEach((e, i) => {
+        resultados[i] = { ok: true, entrada: e }
+        creadas.push(e)
+      })
+    } else {
+      for (let i = 0; i < entradas.length; i++) {
+        const r = await conReintentos(() => supabase.from('inv_materiales_entradas').insert(aFila(entradas[i])), opts)
+        if (r.error) resultados[i] = { ok: false, error: r.error instanceof Error ? r.error : new Error(String(r.error?.message ?? 'No se pudo guardar')), conflicto: esConflicto(r.error) }
+        else {
+          resultados[i] = { ok: true, entrada: entradas[i] }
+          creadas.push(entradas[i])
+        }
+      }
+    }
+  } else {
+    writeLocal(ENTRADAS_KEY, [...readLocal(ENTRADAS_KEY), ...entradas])
+    entradas.forEach((e, i) => {
+      resultados[i] = { ok: true, entrada: e }
+      creadas.push(e)
+    })
+  }
+  if (creadas.length === 0) return resultados
+  entradasCache = [...creadas.slice().reverse(), ...entradasCache]
+  for (const entrada of creadas) {
+    registrarBitacora({
+      tabla: 'inv_materiales_entradas',
+      registroId: entrada.id,
+      accion: 'entrada',
+      despues: entrada,
+      detalle: `Entrada de ${entrada.cantidad} a ${getMaterial(entrada.materialId)?.nombre ?? entrada.materialId} (carga masiva)`,
+    })
+  }
+  // Una actualización por material: existencia + suma de lo que entró (y el último costo, por orden de llegada).
+  const porMaterial = new Map()
+  for (const e of creadas) {
+    const acc = porMaterial.get(e.materialId) ?? { suma: 0, costo: undefined, entradas: [] }
+    acc.suma += e.cantidad
+    if (e.costoUnitario != null) acc.costo = e.costoUnitario
+    acc.entradas.push(e.id)
+    porMaterial.set(e.materialId, acc)
+  }
+  for (const [materialId, acc] of porMaterial) {
+    const material = getMaterial(materialId)
+    if (!material) continue
+    try {
+      await updateMaterial(material.id, {
+        cantidadActual: material.cantidadActual + acc.suma,
+        ...(acc.costo != null ? { ultimoCosto: acc.costo, costoUnitario: acc.costo } : {}),
+      })
+    } catch (e) {
+      // La entrada ya quedó registrada pero la existencia no se pudo actualizar: se avisa en cada fila de ese material.
+      const err = new Error(`La entrada se registró pero no se pudo actualizar la existencia de «${material.nombre}»: ${e instanceof Error ? e.message : 'error'}. Revisa el material antes de reintentar.`)
+      resultados.forEach((r, i) => {
+        if (r?.ok && acc.entradas.includes(r.entrada.id)) resultados[i] = { ok: false, error: err }
+      })
+    }
+  }
+  return resultados
 }
 
 export async function registrarSalida(input) {

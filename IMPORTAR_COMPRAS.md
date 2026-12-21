@@ -59,3 +59,29 @@ Cada equipo y cada entrada de material guarda `compraRef` = hash estable de `fec
 
 ## Sincronización automática
 No incluida. Una sincronización programada (sin abrir la app) requeriría una **Supabase Edge Function + cron** que lea el origen y aplique las mismas reglas con una clave de servicio.
+
+---
+
+## Cargar inventario existente (Excel / CSV)
+
+Es **otra** herramienta, distinta de «Importar compras». «Importar compras» lee la bitácora de compras de Adquisiciones y deja todo en el stock maestro. **«Cargar inventario (Excel/CSV)»** es para el custodio que ya tiene su propio Excel con lo que **existe hoy** (con quién está, dónde está, en qué estado) y no quiere capturarlo pieza por pieza.
+
+**Quién:** Uriel (rol `capturista`) en *Inventario de Sistemas*; Claudio (rol `mantenimiento`) en *Inventario de Mantenimiento*; Dirección (`admin`) en ambos. Cada custodio carga **solo su dominio** (igual que lo exige el servidor). Adquisiciones no la tiene.
+
+**Pasos**
+1. Botón **Cargar inventario (Excel/CSV)** (en la pantalla principal del inventario, arriba a la derecha).
+2. Si no tienes formato, descarga la **plantilla** (Excel o CSV UTF-8). El Excel trae una hoja *Inventario* (con filas de EJEMPLO inventadas, que debes borrar) y una hoja *Instrucciones*. Si ya tienes tu Excel, súbelo tal cual: se reconocen encabezados como «Equipo», «Serial», «Activo fijo», «Asignado a», «Usuario», «Sucursal», «Área», «Estatus»… Solo **Producto** es obligatorio. También puedes pegar las filas copiadas de Excel.
+3. **Vista previa:** cada fila sale como *Nuevo*, *Sin serie*, *Duplicado* o *Error* (con la causa), y se marca si el **responsable** o la **ubicación** no se encontraron. Puedes corregir tipo, familia, cantidad, costo, estado, responsable y ubicación, desmarcar filas y filtrar por estado. Las filas separadoras de categoría (`📁 TECNOLOGÍA`, `LAPTOPS`) se aceptan.
+4. **Importar N filas:** se guarda por bloques de 40 con barra de avance. Al terminar ves el resumen (creados, omitidos por duplicado, con error) y puedes **descargar el reporte CSV** con la causa de cada fila y **reintentar solo las que fallaron**.
+
+**Columnas de la plantilla:** Tipo / Familia · Producto · Marca · Modelo · No. de serie · Etiqueta o código interno · Cantidad · Costo unitario · Fecha de compra · Proveedor · Factura · Garantía (meses) · Estado · Responsable · Puesto · Ubicación · Fecha de asignación · Notas. Fechas `dd/mm/aaaa` (también `aaaa-mm-dd` o «10 de marzo de 2024»); importes con o sin `$` y comas.
+
+**Reglas**
+* **Responsable:** se busca el nombre (sin importar mayúsculas ni acentos) entre las personas **activas** del Directorio. Si es único se vincula (`responsable_id`). Si hay varias coincidencias o ninguna, la fila se marca y eliges a la persona o la dejas como **texto**; ese texto se vincula después desde *Sin persona vinculada*. **La carga nunca crea personas en el Directorio.** Un equipo *Asignado* necesita responsable (persona o texto); uno *Disponible* no lo lleva.
+* **Ubicación:** se empareja la ruta nivel por nivel («Bolivia › Piso 2 › Bodega»; sirven `>`, `›`, `/`). Si no existe, la fila se marca y eliges una existente. Con la casilla **«Crear las ubicaciones que falten»** (admin, Uriel, Claudio) se crean respetando el árbol: el tipo se deduce del nombre (piso, bodega, sala, anaquel; el resto *área*), un sitio nuevo de primer nivel te pide elegir si es sucursal, CEDIS u oficina, máximo 6 niveles, sin nombres repetidos entre hermanos. Sin la casilla, esas filas quedan en el **stock maestro** («Adquisiciones») con la ubicación del archivo anotada en *notas*.
+* **Material** (solo Mantenimiento): se busca o crea por nombre + familia + ubicación y se registra una entrada con la existencia inicial y el costo. **Herramienta y equipo**: un registro por pieza. Uriel carga equipos de Sistemas (el servidor no le deja crear materiales ni proveedores del catálogo: el proveedor queda como texto).
+* **Serie:** si no hay serie real se crea `PENDIENTE-<ref>-<n>` y se anota «Serie pendiente de captura». Una serie repetida en el archivo o ya registrada sale *Duplicado* (nunca dos equipos con la misma serie).
+* **Anti-duplicados:** con serie, la serie manda; sin serie, la referencia se calcula con fecha, producto, marca, modelo, proveedor, factura, código y el número de aparición de la fila en el archivo. Volver a subir el mismo archivo **no duplica** nada, y una carga interrumpida se puede repetir sin riesgo.
+* **Responsivas:** los equipos cargados como *Asignado* **no generan responsiva**: quedan como pendientes (en Sistemas aparecen en la tarjeta de Inicio «Equipos asignados sin responsiva firmada»; en Mantenimiento se generan desde la ficha del equipo o el panel de Responsivas). El resumen indica cuántos son.
+* **Bitácora:** nada se borra ni se reemplaza. Cada equipo deja su evento de alta («carga masiva») y la carga deja un evento resumen (archivo, filas, usuario; con servidor, en `inv_auditoria`).
+* **Servidor:** el límite de peticiones solo aplica a visitantes sin sesión; una persona con sesión no se topa con él. Aun así, el cargador espera y reintenta ante un 429/502/503/504.
