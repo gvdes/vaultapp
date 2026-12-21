@@ -5,6 +5,15 @@
       <div class="flex items-center gap-2">
         <template v-if="!familiaId">
           <button
+            v-if="puedeCargarInventario"
+            type="button"
+            data-test="cargar-inventario"
+            class="flex h-9 items-center gap-1.5 rounded-lg border border-vz-blue/40 bg-vz-blue/10 px-3 text-[13px] font-bold text-vz-blue hover:bg-vz-blue/20"
+            @click="verCargador = true"
+          >
+            Cargar inventario (Excel/CSV)
+          </button>
+          <button
             v-if="puedeCargar"
             type="button"
             class="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-bold text-text hover:bg-surface-hover"
@@ -235,6 +244,7 @@
     <CargosPerdidaPanel v-if="verCargos" tipo="mantenimiento" @close="verCargos = false" />
     <EquiposSinVinculoPanel v-if="verSinVinculo" dominio="mantenimiento" @close="verSinVinculo = false" @changed="refresh" />
     <ImportarComprasPanel v-if="verImportar" :dominio="dominioImportar" @close="verImportar = false" @imported="refresh" />
+    <CargadorInventarioPanel v-if="verCargador" dominio="mantenimiento" @close="verCargador = false" @imported="refresh" />
     <ReporteAltasPanel v-if="verReporteAltas" dominio="mantenimiento" @close="verReporteAltas = false" />
 
     <QRCodeModal v-if="qrMaterial" :url="materialVerifyUrl(qrMaterial.id)" :titulo="qrMaterial.nombre" :subtitulo="getFamilia(qrMaterial.familiaId)?.nombre" @close="qrMaterial = null" />
@@ -275,7 +285,7 @@ import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { Bar, Line } from 'vue-chartjs'
 import { useAuth } from 'src/lib/auth'
-import { canAssign, canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
+import { canAssign, canCargarInventario, canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
 import { bump } from 'src/lib/reactive'
 import KpiCard from 'components/KpiCard.vue'
 import ChartCard from 'components/ChartCard.vue'
@@ -291,6 +301,7 @@ import CargosPerdidaPanel from 'components/inventario/CargosPerdidaPanel.vue'
 import EquiposSinVinculoPanel from 'components/inventario/EquiposSinVinculoPanel.vue'
 import { equiposSinVinculo } from 'src/lib/inventario/responsables'
 import ImportarComprasPanel from 'components/inventario/ImportarComprasPanel.vue'
+import CargadorInventarioPanel from 'components/inventario/CargadorInventarioPanel.vue'
 import ReporteAltasPanel from 'components/inventario/ReporteAltasPanel.vue'
 import RecepcionesPendientesBanner from 'components/inventario/RecepcionesPendientesBanner.vue'
 import QRCodeModal from 'components/inventario/QRCodeModal.vue'
@@ -328,6 +339,8 @@ const verCargosPerdida = computed(() => (user.value ? canViewCargosPerdida(user.
 // En Mantenimiento opera la Gerencia (y Dirección); Adquisiciones puede cargar stock pero no asignar. Soporte (TI) solo consulta.
 const puedeCargar = computed(() => (user.value ? canLoadStock(user.value.role, 'mantenimiento') : false))
 const puedeAsignar = computed(() => (user.value ? canAssign(user.value.role, 'mantenimiento') : false))
+// «Cargar inventario (Excel/CSV)»: el inventario que ya existe. Claudio (mantenimiento) y Dirección.
+const puedeCargarInventario = computed(() => (user.value ? canCargarInventario(user.value.role, 'mantenimiento') : false))
 const dominioImportar = computed(() => (user.value ? dominioPropio(user.value.role) : undefined))
 const printRef = ref(null)
 const refresh = () => bump()
@@ -346,6 +359,7 @@ const verCargos = ref(false)
 const verSinVinculo = ref(false)
 const sinVinculoN = computed(() => equiposSinVinculo('mantenimiento').length)
 const verImportar = ref(false)
+const verCargador = ref(false)
 const verReporteAltas = ref(false)
 const qrMaterial = ref(null)
 const verEtiquetas = ref(false)

@@ -54,6 +54,23 @@ export function canLoadStock(role, tipo) {
   return tipo === undefined || tipo === dom
 }
 
+/**
+ * «Cargar inventario (Excel/CSV)»: carga masiva del inventario EXISTENTE de cada custodio. Cada uno carga SOLO su dominio (capturista → sistemas,
+ * mantenimiento → mantenimiento); Dirección (admin) carga ambos. Adquisiciones NO (sigue con «Importar compras»; el servidor tampoco le deja
+ * asignar equipos ni ubicar lo cargado). Es la misma regla que el servidor aplica al insertar equipos/materiales (area_familia).
+ */
+export function canCargarInventario(role, tipo) {
+  if (role === 'admin') return true
+  const dom = dominioPropio(role)
+  if (!dom) return false
+  return tipo === undefined || tipo === dom
+}
+
+/** ¿Puede crear proveedores del catálogo (inv_proveedores)? Dirección, Adquisiciones y Mantenimiento; Soporte (capturista) no: el servidor se lo rechaza. */
+export function canCrearProveedorCatalogo(role) {
+  return role === 'admin' || role === 'adquisiciones' || role === 'mantenimiento'
+}
+
 /** Asigna ubicaciones/usuarios, bajas, pérdidas, salidas/traslados, auditorías, solicitudes y responsivas del dominio. */
 export function canAssign(role, tipo) {
   if (role === 'admin') return true

@@ -105,7 +105,7 @@ export function parseFecha(v) {
   return Number.isNaN(t) ? '' : toLocalDateString(new Date(t))
 }
 
-function parseGarantiaMeses(v) {
+export function parseGarantiaMeses(v) {
   const n = parseNumero(v)
   if (n == null || n <= 0) return undefined
   return /a[nñ]o/i.test(v) ? Math.round(n * 12) : Math.round(n)
@@ -168,7 +168,7 @@ export function parseCsv(texto, delimitador) {
   return rows
 }
 
-function celdaATexto(v) {
+export function celdaATexto(v) {
   if (v == null) return ''
   if (v instanceof Date) {
     if (Number.isNaN(v.getTime())) return ''
@@ -210,7 +210,7 @@ export function tablaDeJson(data) {
   return [headers, ...objs.map((o) => headers.map((h) => celdaATexto(o[h])))]
 }
 
-function decodificar(buf) {
+export function decodificar(buf) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(buf)
   } catch {
@@ -366,11 +366,22 @@ const ORDEN_CAMPOS = ['fecha', 'series', 'factura', 'cantidad', 'producto', 'pro
 /** @typedef {Partial<Record<Campo, number>>} Mapeo */
 
 export function mapearEncabezados(headers) {
+  return mapearPorAlias(headers, ALIAS, ORDEN_CAMPOS)
+}
+
+/**
+ * Mapeo genérico de encabezados por alias (lo usan este importador y el cargador de inventario existente): para cada campo, en orden,
+ * busca la primera columna libre que coincida exacta, luego por prefijo y por «contiene».
+ * @param {string[]} headers
+ * @param {Record<string, Alias>} tablaAlias
+ * @param {string[]} orden
+ */
+export function mapearPorAlias(headers, tablaAlias, orden) {
   const llaves = headers.map((h) => llave(h ?? ''))
   const usados = new Set()
   const mapeo = {}
-  for (const campo of ORDEN_CAMPOS) {
-    const a = ALIAS[campo]
+  for (const campo of orden) {
+    const a = tablaAlias[campo]
     const pasos = [
       [a.exact, (h, x) => h === x],
       [a.starts, (h, x) => h.startsWith(x)],
@@ -593,7 +604,7 @@ export function compraRef(f, indice) {
  * @property {string[]} avisos
  */
 
-function esFilaCategoria(celdas) {
+export function esFilaCategoria(celdas) {
   const llenas = celdas.map((c) => (c ?? '').trim()).filter(Boolean)
   if (llenas.length !== 1) return null
   const t = llenas[0]

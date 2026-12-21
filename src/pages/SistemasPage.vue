@@ -6,6 +6,15 @@
       </div>
       <div class="flex items-center gap-2">
         <button
+          v-if="!familiaId && puedeCargarInventario"
+          type="button"
+          data-test="cargar-inventario"
+          class="flex h-9 items-center gap-1.5 rounded-lg border border-vz-blue/40 bg-vz-blue/10 px-3 text-[13px] font-bold text-vz-blue hover:bg-vz-blue/20"
+          @click="verCargador = true"
+        >
+          Cargar inventario (Excel/CSV)
+        </button>
+        <button
           v-if="!familiaId && puedeImportar"
           type="button"
           class="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-bold text-text hover:bg-surface-hover"
@@ -97,6 +106,7 @@
     <CargosPerdidaPanel v-if="verCargos" tipo="sistemas" @close="verCargos = false" />
     <EquiposSinVinculoPanel v-if="verSinVinculo" dominio="sistemas" @close="verSinVinculo = false" @changed="refresh" />
     <ImportarComprasPanel v-if="verImportar" :dominio="dominioImportar" @close="verImportar = false" @imported="refresh" />
+    <CargadorInventarioPanel v-if="verCargador" dominio="sistemas" @close="verCargador = false" @imported="refresh" />
     <ReporteAltasPanel v-if="verReporteAltas" dominio="sistemas" @close="verReporteAltas = false" />
   </div>
 </template>
@@ -107,7 +117,7 @@ import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { Bar } from 'vue-chartjs'
 import { useAuth } from 'src/lib/auth'
-import { canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
+import { canCargarInventario, canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
 import { bump } from 'src/lib/reactive'
 import KpiCard from 'components/KpiCard.vue'
 import ChartCard from 'components/ChartCard.vue'
@@ -118,6 +128,7 @@ import CargosPerdidaPanel from 'components/inventario/CargosPerdidaPanel.vue'
 import EquiposSinVinculoPanel from 'components/inventario/EquiposSinVinculoPanel.vue'
 import { equiposSinVinculo } from 'src/lib/inventario/responsables'
 import ImportarComprasPanel from 'components/inventario/ImportarComprasPanel.vue'
+import CargadorInventarioPanel from 'components/inventario/CargadorInventarioPanel.vue'
 import ReporteAltasPanel from 'components/inventario/ReporteAltasPanel.vue'
 import RecepcionesPendientesBanner from 'components/inventario/RecepcionesPendientesBanner.vue'
 import { listFamilias, getFamilia } from 'src/lib/inventario/comunes'
@@ -137,6 +148,8 @@ const equiposSistemas = computed(() => listEquipos().filter((e) => getFamilia(e.
 const conteoEstado = (estado) => equiposSistemas.value.filter((e) => e.estado === estado).length
 // Uriel (capturista) solo da de alta en Sistemas; Dirección/Adquisiciones pueden importar en ambos dominios.
 const puedeImportar = computed(() => (user.value ? canLoadStock(user.value.role, 'sistemas') : false))
+// «Cargar inventario (Excel/CSV)»: el inventario que ya existe. Uriel (capturista) y Dirección; el servidor limita por familia del dominio.
+const puedeCargarInventario = computed(() => (user.value ? canCargarInventario(user.value.role, 'sistemas') : false))
 const dominioImportar = computed(() => (user.value ? dominioPropio(user.value.role) : undefined))
 const printRef = ref(null)
 const refresh = () => bump()
@@ -149,6 +162,7 @@ const verCargos = ref(false)
 const verSinVinculo = ref(false)
 const sinVinculoN = computed(() => equiposSinVinculo('sistemas').length)
 const verImportar = ref(false)
+const verCargador = ref(false)
 const verReporteAltas = ref(false)
 
 const familias = computed(() => listFamilias('sistemas'))

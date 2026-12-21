@@ -14,7 +14,8 @@
     "test:api": "node scripts/test-apiClient.mjs",
     "test:compras": "node scripts/test-compras-local.mjs",
     "test:ubicaciones": "node scripts/test-ubicaciones-local.mjs",
-    "test:inventario": "node scripts/test-inventario-fase1.mjs"
+    "test:inventario": "node scripts/test-inventario-fase1.mjs",
+    "test:cargador": "node scripts/test-cargador-inventario.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^1.16.0",

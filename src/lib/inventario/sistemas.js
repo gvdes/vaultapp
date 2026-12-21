@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '../supabase'
 import { leerTodo } from '../supabaseTodo'
 import { getFamilia } from './comunes'
 import { registrarBitacora, cambios } from '../bitacora'
+import { conReintentos, esConflicto } from './lotes'
 
 /** @typedef {'disponible' | 'asignado' | 'danado' | 'en_reparacion' | 'baja'} EstadoEquipo */
 
@@ -265,6 +266,119 @@ export async function addEquipo(input, registradoPor) {
     registradoPor,
   })
   return equipo
+}
+
+/**
+ * Alta de VARIOS equipos en pocas peticiones (cargador de inventario existente). Mismas reglas que `addEquipo` (serie única, bitácora, movimiento
+ * «Alta de equipo»), pero con un solo POST por bloque. El POST masivo del servidor es atómico (una fila mala lo revierte todo): si falla, el bloque se
+ * reintenta fila por fila, así que UNA fila mala nunca detiene a las demás y cada fila recibe su propio resultado.
+ * @param {object[]} inputs - Datos de cada equipo (como `addEquipo`).
+ * @param {string} [registradoPor]
+ * @param {{ dormir?: (ms: number) => Promise<void>, onEspera?: (segundos: number, intento: number) => void }} [opts]
+ * @returns {Promise<{ ok: boolean, equipo?: object, error?: Error, conflicto?: boolean, movimientoPendiente?: boolean }[]>} un resultado por entrada, en el mismo orden.
+ */
+export async function addEquiposLote(inputs, registradoPor, opts = {}) {
+  const now = Date.now()
+  const equipos = inputs.map((input, i) => ({ id: `${now}-${i}-${Math.round(Math.random() * 1e6)}`, ...input, createdAt: now, updatedAt: now }))
+  const resultados = new Array(equipos.length).fill(null)
+  const vistas = new Set()
+  const validos = []
+  equipos.forEach((e, i) => {
+    if (serieControlable(e.numeroSerie)) {
+      const k = normalizarSerie(e.numeroSerie)
+      if (existeSerie(e.numeroSerie) || vistas.has(k)) {
+        resultados[i] = { ok: false, conflicto: true, error: new Error(`La serie "${(e.numeroSerie ?? '').trim()}" ya está registrada en otro equipo. Cada pieza debe tener un número de serie único.`) }
+        return
+      }
+      vistas.add(k)
+    }
+    validos.push(i)
+  })
+  if (validos.length === 0) return resultados
+
+  const creados = []
+  if (isSupabaseConfigured && supabase) {
+    const filas = validos.map((i) => ({ id: equipos[i].id, ...toRow(equipos[i]) }))
+    const { error } = await conReintentos(() => supabase.from('inv_equipos').insert(filas), opts)
+    if (!error) {
+      validos.forEach((i) => {
+        resultados[i] = { ok: true, equipo: equipos[i] }
+        creados.push(equipos[i])
+      })
+    } else {
+      // Bloque atómico rechazado: se aísla la fila culpable intentando una por una.
+      for (const i of validos) {
+        const r = await conReintentos(() => supabase.from('inv_equipos').insert({ id: equipos[i].id, ...toRow(equipos[i]) }), opts)
+        if (r.error) resultados[i] = { ok: false, error: r.error instanceof Error ? r.error : new Error(String(r.error?.message ?? 'No se pudo guardar')), conflicto: esConflicto(r.error) }
+        else {
+          resultados[i] = { ok: true, equipo: equipos[i] }
+          creados.push(equipos[i])
+        }
+      }
+    }
+  } else {
+    writeLocal(EQUIPOS_KEY, [...readLocal(EQUIPOS_KEY), ...validos.map((i) => equipos[i])])
+    validos.forEach((i) => {
+      resultados[i] = { ok: true, equipo: equipos[i] }
+      creados.push(equipos[i])
+    })
+  }
+  if (creados.length === 0) return resultados
+  equiposCache = [...equiposCache, ...creados]
+  for (const equipo of creados) {
+    registrarBitacora({
+      tabla: 'inv_equipos',
+      registroId: equipo.id,
+      accion: 'alta',
+      despues: equipo,
+      detalle: `Alta de equipo ${equipo.modelo || equipo.numeroSerie || equipo.id} (carga masiva)`,
+    })
+  }
+
+  // Movimiento «Alta de equipo» de cada uno (un POST por bloque; si falla, uno por uno).
+  const movs = creados.map((equipo) => ({
+    id: `${equipo.id}-mov`,
+    equipoId: equipo.id,
+    fecha: now,
+    tipo: 'asignacion',
+    ubicacionNuevaId: equipo.ubicacionId,
+    usuarioNuevo: equipo.usuarioAsignado,
+    estadoNuevo: equipo.estado,
+    motivo: 'Alta de equipo (carga masiva de inventario existente)',
+    registradoPor,
+  }))
+  const aFilaMov = (mov) => ({
+    id: mov.id,
+    equipo_id: mov.equipoId,
+    fecha: new Date(mov.fecha).toISOString(),
+    tipo: mov.tipo,
+    ubicacion_anterior_id: mov.ubicacionAnteriorId ?? null,
+    ubicacion_nueva_id: mov.ubicacionNuevaId ?? null,
+    usuario_anterior: mov.usuarioAnterior ?? null,
+    usuario_nuevo: mov.usuarioNuevo ?? null,
+    estado_anterior: mov.estadoAnterior ?? null,
+    estado_nuevo: mov.estadoNuevo ?? null,
+    motivo: mov.motivo ?? null,
+    registrado_por: mov.registradoPor ?? null,
+  })
+  if (isSupabaseConfigured && supabase) {
+    const lote = await conReintentos(() => supabase.from('inv_equipos_movimientos').insert(movs.map(aFilaMov)), opts)
+    if (!lote.error) movimientosCache = [...movs, ...movimientosCache]
+    else {
+      for (const mov of movs) {
+        const r = await conReintentos(() => supabase.from('inv_equipos_movimientos').insert(aFilaMov(mov)), opts)
+        if (!r.error) movimientosCache = [mov, ...movimientosCache]
+        else {
+          const idx = resultados.findIndex((x) => x?.equipo?.id === mov.equipoId)
+          if (idx >= 0) resultados[idx].movimientoPendiente = true
+        }
+      }
+    }
+  } else {
+    movimientosCache = [...movs, ...movimientosCache]
+    writeLocal(MOVS_KEY, movimientosCache)
+  }
+  return resultados
 }
 
 export async function updateEquipo(
