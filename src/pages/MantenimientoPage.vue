@@ -14,7 +14,7 @@
             Cargar inventario (Excel/CSV)
           </button>
           <button
-            v-if="puedeCargar"
+            v-if="puedeImportarCompras"
             type="button"
             class="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-bold text-text hover:bg-surface-hover"
             @click="verImportar = true"
@@ -286,6 +286,7 @@ import { useQuasar } from 'quasar'
 import { Bar, Line } from 'vue-chartjs'
 import { useAuth } from 'src/lib/auth'
 import { canAssign, canCargarInventario, canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
+import { comprasActivo } from 'src/lib/modulos'
 import { bump } from 'src/lib/reactive'
 import KpiCard from 'components/KpiCard.vue'
 import ChartCard from 'components/ChartCard.vue'
@@ -338,6 +339,8 @@ const sinDinero = computed(() => (user.value ? inventarioSinDinero(user.value.ro
 const verCargosPerdida = computed(() => (user.value ? canViewCargosPerdida(user.value.role) : false))
 // En Mantenimiento opera la Gerencia (y Dirección); Adquisiciones puede cargar stock pero no asignar. Soporte (TI) solo consulta.
 const puedeCargar = computed(() => (user.value ? canLoadStock(user.value.role, 'mantenimiento') : false))
+// «Importar compras» es del módulo de Compras: con Compras apagado (Fase 1) se oculta; para el inventario que ya existe está «Cargar inventario (Excel/CSV)».
+const puedeImportarCompras = computed(() => puedeCargar.value && comprasActivo())
 const puedeAsignar = computed(() => (user.value ? canAssign(user.value.role, 'mantenimiento') : false))
 // «Cargar inventario (Excel/CSV)»: el inventario que ya existe. Claudio (mantenimiento) y Dirección.
 const puedeCargarInventario = computed(() => (user.value ? canCargarInventario(user.value.role, 'mantenimiento') : false))

@@ -23,6 +23,9 @@ import { DEMO_USERS_PUBLIC, ROLE_LABELS } from './auth'
 
 export const ROLES_ORDEN = ['admin', 'capturista', 'mantenimiento', 'adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar', 'talento', 'solicitante']
 
+/** Roles que solo operan el módulo de Compras: su leyenda se oculta mientras el módulo esté apagado (Fase 1 «solo inventario»). */
+export const ROLES_SOLO_COMPRAS = ['adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar']
+
 /**
  * @typedef {object} RolInfo
  * @property {Role} role
@@ -36,8 +39,8 @@ export const ROLES_INFO = [
   {
     role: 'admin',
     label: ROLE_LABELS.admin,
-    puede: 'Todo, en Sistemas y Mantenimiento; ve la bitácora, administra accesos, directorio, topes de aprobación y reglas de compras, y ve todo el módulo de Compras. Recibe un aviso por correo de las compras de más de $50,000.',
-    noPuede: 'No aprueba compras: la autorización la resuelve Finanzas (Dirección solo consulta y recibe avisos). Toda acción queda en la bitácora inmutable.',
+    puede: 'Todo, en Sistemas y Mantenimiento; ve la bitácora y administra accesos, directorio y reglas del inventario. Con el módulo de Compras activo también ve todo Compras, administra topes de aprobación y reglas de compras y recibe un aviso por correo de las compras de más de $50,000.',
+    noPuede: 'No aprueba compras: la autorización la resuelve Finanzas (Dirección solo consulta y recibe avisos). Nada se borra; toda acción queda en la bitácora inmutable.',
   },
   {
     role: 'capturista',
@@ -48,8 +51,8 @@ export const ROLES_INFO = [
   {
     role: 'mantenimiento',
     label: ROLE_LABELS.mantenimiento,
-    puede: 'Opera SOLO Mantenimiento: material, herramienta, equipo, proveedores, calendario preventivo, salidas, auditorías, solicitudes y recepciones. Consulta el directorio.',
-    noPuede: 'No opera Sistemas ni administra el directorio, accesos o reglas.',
+    puede: 'Opera SOLO Mantenimiento: material, herramienta, equipo, proveedores, calendario preventivo, salidas, auditorías, solicitudes y recepciones. En el Directorio administra solo a los colaboradores y solicitantes (sin otros roles de proceso).',
+    noPuede: 'No opera Sistemas ni administra accesos, reglas ni a las personas con roles de proceso (eso lo hace Dirección, Talento o Soporte).',
   },
   {
     role: 'adquisiciones',

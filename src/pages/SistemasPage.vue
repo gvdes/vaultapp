@@ -118,6 +118,7 @@ import { useQuasar } from 'quasar'
 import { Bar } from 'vue-chartjs'
 import { useAuth } from 'src/lib/auth'
 import { canCargarInventario, canLoadStock, canViewCargosPerdida, dominioPropio, inventarioSinDinero, isEditor } from 'src/lib/access'
+import { comprasActivo } from 'src/lib/modulos'
 import { bump } from 'src/lib/reactive'
 import KpiCard from 'components/KpiCard.vue'
 import ChartCard from 'components/ChartCard.vue'
@@ -147,7 +148,8 @@ const verCargosPerdida = computed(() => (user.value ? canViewCargosPerdida(user.
 const equiposSistemas = computed(() => listEquipos().filter((e) => getFamilia(e.familiaId)?.tipo === 'sistemas'))
 const conteoEstado = (estado) => equiposSistemas.value.filter((e) => e.estado === estado).length
 // Uriel (capturista) solo da de alta en Sistemas; Dirección/Adquisiciones pueden importar en ambos dominios.
-const puedeImportar = computed(() => (user.value ? canLoadStock(user.value.role, 'sistemas') : false))
+// «Importar compras» es del módulo de Compras: con Compras apagado (Fase 1) se oculta; para el inventario que ya existe está «Cargar inventario (Excel/CSV)».
+const puedeImportar = computed(() => (user.value ? canLoadStock(user.value.role, 'sistemas') : false) && comprasActivo())
 // «Cargar inventario (Excel/CSV)»: el inventario que ya existe. Uriel (capturista) y Dirección; el servidor limita por familia del dominio.
 const puedeCargarInventario = computed(() => (user.value ? canCargarInventario(user.value.role, 'sistemas') : false))
 const dominioImportar = computed(() => (user.value ? dominioPropio(user.value.role) : undefined))
