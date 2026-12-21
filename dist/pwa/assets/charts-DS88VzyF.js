@@ -1,0 +1,1 @@
+import{Wo as e}from"./index-UZOP4ykM.js";import{a as t,n}from"./chart-sZ1GjAVm.js";var r=e(()=>{n.register(...t),n.defaults.font.family=`"Nunito", ui-sans-serif, system-ui, sans-serif`,n.defaults.maintainAspectRatio=!1});export{r as default};
