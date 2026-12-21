@@ -1,7 +1,7 @@
 import { track } from '../reactive'
 import { listEntradas, listSalidas, listConsumos, listMateriales, getMaterial, valorInventarioMantenimiento } from './mantenimiento'
 import { listMantenimientosProgramados } from './mantenimientoProgramado'
-import { getUbicacion, getFamilia } from './comunes'
+import { nombreUbicacion, getFamilia } from './comunes'
 import { listEquipos } from './sistemas'
 import { calcularValorDepreciado } from './depreciacion'
 import { parseLocalDate, todayLocalDateString } from '../dateUtils'
@@ -82,7 +82,7 @@ export function gastoPorUbicacion(top = 5) {
     porUbicacion.set(s.ubicacionDestinoId, (porUbicacion.get(s.ubicacionDestinoId) ?? 0) + valor)
   })
   return Array.from(porUbicacion.entries())
-    .map(([ubicacionId, valor]) => ({ nombre: getUbicacion(ubicacionId)?.nombre ?? ubicacionId, valor }))
+    .map(([ubicacionId, valor]) => ({ nombre: nombreUbicacion(ubicacionId, ubicacionId), valor }))
     .sort((a, b) => b.valor - a.valor)
     .slice(0, top)
 }

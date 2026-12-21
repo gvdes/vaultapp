@@ -62,7 +62,7 @@
               <td class="px-3 py-2 font-semibold text-text">{{ s.descripcion }}</td>
               <td class="px-3 py-2 text-text-muted">{{ getFamilia(s.familiaId)?.nombre ?? '—' }}</td>
               <td class="px-3 py-2 text-text-muted">{{ s.solicitanteNombre }}</td>
-              <td class="px-3 py-2 text-text-muted">{{ getUbicacion(s.ubicacionId)?.nombre ?? '—' }}</td>
+              <td class="px-3 py-2 text-text-muted">{{ nombreUbicacion(s.ubicacionId) }}</td>
               <td class="px-3 py-2">
                 <EstadoSolicitudBadge :estado="s.estado" />
                 <span v-if="s.estado === 'pendiente_compra' && s.fechaEstimada" class="ml-1.5 text-[11px] text-text-soft">est. {{ s.fechaEstimada }}</span>
@@ -110,7 +110,7 @@ import { useToast } from 'src/composables/useToast'
 import EstadoSolicitudBadge from 'components/EstadoSolicitudBadge.vue'
 import SolicitudFormModal from 'components/inventario/SolicitudFormModal.vue'
 import ResolverSolicitudModal from 'components/inventario/ResolverSolicitudModal.vue'
-import { getFamilia, getUbicacion } from 'src/lib/inventario/comunes'
+import { getFamilia, nombreUbicacion } from 'src/lib/inventario/comunes'
 import { cancelarSolicitud } from 'src/lib/inventario/solicitudes'
 
 const TIPOS = [

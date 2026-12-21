@@ -111,7 +111,7 @@ import {
   normalizarNombre,
   validarRequisicion,
 } from 'src/lib/compras'
-import { listUbicaciones } from 'src/lib/inventario/comunes'
+import { listSitios } from 'src/lib/inventario/comunes'
 import { todayLocalDateString } from 'src/lib/dateUtils'
 import { bump } from 'src/lib/reactive'
 import { useToast } from 'src/composables/useToast'
@@ -125,7 +125,7 @@ const { role, nombre } = useAcceso()
 
 const hoy = todayLocalDateString()
 const categorias = computed(() => listCategorias())
-const ubicaciones = computed(() => listUbicaciones().filter((u) => u.activo))
+const ubicaciones = computed(() => listSitios())
 const solicitantes = computed(() => listParticipantes({ rol: 'solicitante' }))
 
 /** Custodios (Soporte / Mantenimiento) piden a su nombre: se resuelve su ficha del directorio. */

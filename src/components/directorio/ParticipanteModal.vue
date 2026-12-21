@@ -2,7 +2,9 @@
   <AppModal :title="soloLectura ? 'Datos de la persona' : participante ? 'Editar persona' : 'Agregar persona'" wide @close="emit('close')">
     <form class="flex flex-col gap-3" novalidate @submit.prevent="guardar">
       <p v-if="soloLectura" class="rounded-lg border border-vz-warning/40 bg-vz-warning/10 px-3 py-2 text-[12.5px] text-text">
-        <b>Solo lectura.</b> {{ AVISO_SOLO_DIRECCION }} Esta persona tiene uno de esos roles, así que solo Dirección puede editarla o desactivarla.
+        <template v-if="esMantenimiento"><b>Solo lectura.</b> {{ MSG_MANTENIMIENTO_SOLO_COLABORADORES }}</template>
+        <template v-else-if="esAdquisiciones"><b>Solo lectura.</b> {{ MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES }}</template>
+        <template v-else><b>Solo lectura.</b> {{ AVISO_SOLO_DIRECCION }} Esta persona tiene uno de esos roles, así que solo Dirección puede editarla o desactivarla.</template>
       </p>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <AppField label="Nombre completo *">
@@ -38,10 +40,10 @@
       </div>
 
       <div>
-        <p class="mb-1.5 text-[12.5px] font-semibold text-text">Roles de proceso *</p>
+        <p class="mb-1.5 text-[12.5px] font-semibold text-text">{{ puedeSinRol ? 'Roles de proceso (opcional: sin rol es un colaborador)' : 'Roles de proceso *' }}</p>
         <div class="flex flex-wrap gap-1.5">
           <button
-            v-for="r in ROLES_PARTICIPANTE"
+            v-for="r in rolesMostrados"
             :key="r.id"
             type="button"
             :aria-pressed="roles.includes(r.id)"
@@ -55,7 +57,8 @@
             {{ ROL_CORTO[r.id] }}
           </button>
         </div>
-        <p v-if="intento && roles.length === 0" class="mt-1 text-[11.5px] font-semibold text-vz-danger">Asigna al menos un rol (Solicitante si solo levanta requisiciones).</p>
+        <p v-if="intento && roles.length === 0 && !puedeSinRol" class="mt-1 text-[11.5px] font-semibold text-vz-danger">Asigna al menos un rol (Solicitante si solo levanta requisiciones).</p>
+        <p v-else-if="roles.length === 0" class="mt-1 text-[11.5px] text-text-soft" data-test="colaborador-sin-rol">Sin roles de proceso: es un colaborador (solo puede ser responsable de equipos).</p>
         <!-- Tope de aprobación: solo para aprobadores de Finanzas; solo Dirección lo asigna -->
         <div v-if="roles.includes('finanzas')" class="mt-2.5 rounded-lg border border-border bg-bg p-3">
           <label class="text-[12.5px] font-semibold text-text" for="part-tope">Tope de aprobación (MXN)</label>
@@ -69,7 +72,9 @@
             <template v-if="!esAdmin"> Solo Dirección asigna el tope.</template>
           </p>
         </div>
-        <p v-if="!esAdmin && !soloLectura" class="mt-1.5 text-[11.5px] font-semibold text-vz-warning">{{ AVISO_SOLO_DIRECCION }}</p>
+        <p v-if="esMantenimiento && !soloLectura" class="mt-1.5 text-[11.5px] font-semibold text-vz-warning" data-test="aviso-mantenimiento">{{ MSG_MANTENIMIENTO_SOLO_COLABORADORES }}</p>
+        <p v-else-if="esAdquisiciones && !soloLectura" class="mt-1.5 text-[11.5px] font-semibold text-vz-warning" data-test="aviso-adquisiciones">{{ AVISO_ADQUISICIONES_SOLO_SOLICITANTES }}</p>
+        <p v-else-if="!esAdmin && !soloLectura" class="mt-1.5 text-[11.5px] font-semibold text-vz-warning">{{ AVISO_SOLO_DIRECCION }}</p>
         <p class="mt-1.5 text-[11.5px] text-text-soft">{{ ayudaRoles }}</p>
       </div>
 
@@ -87,6 +92,7 @@
           <span class="text-[12px] text-text-muted">{{ activo ? 'Aparece en el directorio y recibe avisos.' : 'No aparece en la liga pública ni recibe avisos. Su historial se conserva.' }}</span>
         </label>
         <template v-if="desactivando">
+          <p v-if="bloqueoBaja" class="mt-2 rounded-lg border border-vz-warning/40 bg-vz-warning/10 p-3 text-[12px] text-text" data-test="bloqueo-baja">{{ bloqueoBaja }} Usa «Desactivar» en la lista: ahí está el asistente de baja de personal.</p>
           <AppField label="Motivo de la desactivación *">
             <input v-model="motivo" :class="`${inputClass} mt-2`" placeholder="Ej. Cambió de sucursal, dejó la empresa, suplente temporal…" maxlength="200" />
             <span v-if="intento && !motivo.trim()" class="text-[11.5px] font-semibold text-vz-danger">Indica el motivo: queda visible en la lista.</span>
@@ -127,26 +133,39 @@ import {
 } from 'src/lib/compras'
 import { listUbicaciones } from 'src/lib/inventario/comunes'
 import { useAuth } from 'src/lib/auth'
-import { AVISO_SOLO_DIRECCION, ROLES_SOLO_DIRECCION, ROL_CORTO, asegurarPersistido, correoValido, criticosUnicos, pistasCorreo, tieneRolSoloDireccion } from './directorioUtils'
+import { MSG_MANTENIMIENTO_SOLO_COLABORADORES, MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES, canCrearColaboradorSinRol, canManageParticipante, rolesAsignables } from 'src/lib/access'
+import { comprasActivo } from 'src/lib/modulos'
+import { mensajeCandadoBaja } from 'src/lib/inventario/bajaPersonalCore'
+import { AVISO_ADQUISICIONES_SOLO_SOLICITANTES, AVISO_SOLO_DIRECCION, ROL_CORTO, asegurarPersistido, correoValido, criticosUnicos, pistasCorreo } from './directorioUtils'
 
-const props = defineProps({ participante: Object })
+/** `inicial` (solo alta): datos para precargar, p. ej. { nombre, puesto, ubicacionId } al dar de alta a quien aparece como texto libre en un equipo. */
+const props = defineProps({ participante: Object, inicial: Object })
 const emit = defineEmits(['close', 'saved'])
 
 const toast = useToast()
 const { user } = useAuth()
 const p = props.participante
-const esAdmin = computed(() => user.value?.role === 'admin')
-/** Quien no es Dirección solo ve (no edita) a las personas con roles de aprobación, tesorería, dirección o compras. */
-const soloLectura = computed(() => !esAdmin.value && Boolean(p) && tieneRolSoloDireccion(p?.roles ?? []))
-const rolBloqueado = (r) => soloLectura.value || (!esAdmin.value && ROLES_SOLO_DIRECCION.includes(r))
+const rolUsuario = computed(() => user.value?.role ?? '')
+const esAdmin = computed(() => rolUsuario.value === 'admin')
+const esAdquisiciones = computed(() => rolUsuario.value === 'adquisiciones')
+const esMantenimiento = computed(() => rolUsuario.value === 'mantenimiento')
+/** Puede dejar a la persona sin roles de proceso (colaborador que solo es responsable de equipos). */
+const puedeSinRol = computed(() => canCrearColaboradorSinRol(rolUsuario.value))
+/** Solo lectura: Adquisiciones ve (no edita) a quien no es solo solicitante; Talento y Soporte, a quien tiene roles de aprobación, tesorería, dirección o compras. */
+const soloLectura = computed(() => Boolean(p) && !canManageParticipante(rolUsuario.value, p))
+const ASIGNABLES = rolesAsignables(rolUsuario.value, ROLES_PARTICIPANTE.map((r) => r.id))
+/** Adquisiciones solo ve el rol «Solicitante»; el resto de roles ve todos (los que no puede asignar, bloqueados). */
+const rolesMostrados = computed(() => (esAdquisiciones.value || esMantenimiento.value ? ROLES_PARTICIPANTE.filter((r) => ASIGNABLES.includes(r.id)) : ROLES_PARTICIPANTE))
+const rolBloqueado = (r) => soloLectura.value || !ASIGNABLES.includes(r) || (esAdquisiciones.value && r === 'solicitante')
 
-const nombre = ref(p?.nombre ?? '')
+const nombre = ref(p?.nombre ?? props.inicial?.nombre ?? '')
 const correo = ref(p?.correo ?? '')
 const area = ref(p?.area ?? '')
-const ubicacionId = ref(p?.ubicacionId ?? '')
-const puesto = ref(p?.puesto ?? '')
+const ubicacionId = ref(p?.ubicacionId ?? props.inicial?.ubicacionId ?? '')
+const puesto = ref(p?.puesto ?? props.inicial?.puesto ?? '')
 // El rol 'ceo' quedó EN DESUSO (022): no se ofrece ni se conserva al editar a una persona.
-const roles = ref(p ? p.roles.filter((r) => r !== 'ceo') : ['solicitante'])
+// Con Compras apagado (Fase 1) quien puede crear colaboradores sin rol los da de alta sin roles por omisión.
+const roles = ref(p ? p.roles.filter((r) => r !== 'ceo') : !comprasActivo() && canCrearColaboradorSinRol(rolUsuario.value) ? [] : ['solicitante'])
 const tope = ref(p?.topeAprobacion === undefined || p?.topeAprobacion === null ? '' : String(p.topeAprobacion))
 const activo = ref(p?.activo ?? true)
 const motivo = ref('')
@@ -210,6 +229,8 @@ function alternarRol(r) {
 const rolesQueSeQuitan = computed(() => (p && p.activo && activo.value ? criticosUnicos(p, roles.value) : []))
 const desactivando = computed(() => Boolean(p?.activo) && !activo.value)
 const criticosAlDesactivar = computed(() => (p && desactivando.value ? criticosUnicos(p) : []))
+/** Candado de la baja de personal: con equipos a su nombre sin devolución ni cargo no se puede desactivar desde aquí. */
+const bloqueoBaja = computed(() => (p && desactivando.value ? mensajeCandadoBaja(p) : ''))
 
 function cambioTexto(nuevo, previo) {
   return nuevo.trim() === (previo ?? '') ? undefined : nuevo.trim()
@@ -219,7 +240,7 @@ async function guardar() {
   if (soloLectura.value) return
   intento.value = true
   errorGeneral.value = ''
-  if (!nombre.value.trim() || errorCorreo.value || !correo.value.trim() || roles.value.length === 0 || errorTope.value) return
+  if (!nombre.value.trim() || errorCorreo.value || !correo.value.trim() || (roles.value.length === 0 && !puedeSinRol.value) || errorTope.value) return
   if (desactivando.value && !motivo.value.trim()) return
   guardando.value = true
   try {

@@ -35,15 +35,13 @@
         <AppField v-if="!soloAsignar" label="Número de serie">
           <input v-model="numeroSerie" :class="inputClass" :disabled="compraBloqueada" />
         </AppField>
-        <AppField label="Ubicación">
-          <select v-model="ubicacionId" :class="selectClass">
-            <option value="">— Selecciona —</option>
-            <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-          </select>
-        </AppField>
-        <AppField :label="soloAsignar ? 'Responsable (colaborador que recibe)' : 'Usuario asignado'">
-          <input v-model="usuarioAsignado" :class="inputClass" />
-        </AppField>
+        <UbicacionSelect v-model="ubicacionId" label="Ubicación" />
+        <ResponsableSelect
+          v-model="responsableId"
+          :legado="responsableId ? '' : usuarioAsignado"
+          :label="soloAsignar ? 'Responsable (colaborador que recibe)' : 'Usuario asignado'"
+          @seleccionar="onResponsable"
+        />
         <AppField label="Puesto">
           <input v-model="puesto" :class="inputClass" />
         </AppField>
@@ -86,10 +84,7 @@
         <div v-for="(pieza, i) in piezas" :key="i" class="grid grid-cols-[1.5rem_1fr_1fr] items-center gap-2">
           <span class="text-center text-[11px] font-bold text-text-soft">{{ i + 1 }}</span>
           <input v-model="pieza.numeroSerie" placeholder="Número de serie" :class="inputClass" />
-          <select v-model="pieza.ubicacionId" :class="selectClass">
-            <option value="">— Ubicación —</option>
-            <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-          </select>
+          <UbicacionSelect v-model="pieza.ubicacionId" placeholder="— Ubicación —" compacto />
         </div>
       </div>
     </div>
@@ -144,8 +139,10 @@
 import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
+import UbicacionSelect from './UbicacionSelect.vue'
+import ResponsableSelect from './ResponsableSelect.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
-import { listFamilias, listUbicaciones, getFamilia, UBICACION_STOCK_MAESTRO, UMBRAL_CONTROL_INDIVIDUAL } from 'src/lib/inventario/comunes'
+import { listFamilias, getFamilia, UBICACION_STOCK_MAESTRO, UMBRAL_CONTROL_INDIVIDUAL } from 'src/lib/inventario/comunes'
 import { addEquipo, updateEquipo, existeSerie, serieControlable } from 'src/lib/inventario/sistemas'
 import { useAuth } from 'src/lib/auth'
 import { canEditCompra } from 'src/lib/access'
@@ -192,6 +189,12 @@ const cantidadPiezas = ref('1')
 const piezas = ref([])
 const esLote = computed(() => !eq && Number(cantidadPiezas.value) > 1)
 const usuarioAsignado = ref(eq?.usuarioAsignado ?? '')
+// Responsable ligado al Directorio: se guarda el id y el nombre (foto del nombre). Un registro antiguo con solo texto se muestra como «sin vincular».
+const responsableId = ref(eq?.responsableId ?? '')
+function onResponsable(persona) {
+  usuarioAsignado.value = persona ? persona.nombre : ''
+  if (persona && !puesto.value.trim()) puesto.value = persona.puesto ?? ''
+}
 const puesto = ref(eq?.puesto ?? '')
 const proveedor = ref(eq?.proveedor ?? '')
 const fechaCompra = ref(eq?.fechaCompra ?? '')
@@ -216,7 +219,6 @@ const uploading = ref(false)
 // decide si mostramos las familias serializadas de Sistemas o las de Mantenimiento (Herramienta/Equipo).
 const tipoContexto = getFamilia(eq?.familiaId ?? props.familiaId)?.tipo ?? 'sistemas'
 const familias = computed(() => listFamilias(tipoContexto).filter((f) => f.modoInventario === 'serializado'))
-const ubicaciones = computed(() => listUbicaciones())
 
 // Candado: los datos de compra de un registro ya creado solo los edita Dirección/Adquisiciones.
 const compraBloqueada = computed(() => !!eq && !soloAsignar.value && !(user.value && canEditCompra(user.value.role)))
@@ -309,6 +311,10 @@ function errorDeSeries(series) {
 }
 
 async function handleSubmit() {
+  if (!esLote.value && estado.value === 'asignado' && !responsableId.value && !usuarioAsignado.value.trim()) {
+    toast('Un equipo asignado necesita responsable: elige a la persona del Directorio.', 'error')
+    return
+  }
   if (esLote.value && piezas.value.some((p) => !p.numeroSerie.trim())) {
     toast('Captura el número de serie de cada pieza.', 'error')
     return
@@ -359,6 +365,7 @@ async function handleSubmit() {
           // Cadenas vacías (no undefined) para que vaciar un campo sí lo borre en la base de datos.
           ubicacionId: ubicacionId.value || undefined,
           usuarioAsignado: usuarioAsignado.value,
+          responsableId: responsableId.value,
           puesto: puesto.value,
           fechaAsignacion: usuarioAsignado.value ? (eq.fechaAsignacion ?? todayLocalDateString()) : '',
           responsivaUrl: responsivaEquipo,
@@ -373,6 +380,7 @@ async function handleSubmit() {
           equipoId: eq.id,
           tipo: entrega ? 'entrega' : 'devolucion',
           responsable: entrega ? nuevo : undefined,
+          responsableId: entrega ? responsableId.value || undefined : undefined,
           puesto: entrega ? puesto.value.trim() || undefined : undefined,
           ubicacionId: ubicacionId.value || undefined,
           entregadoPor: anterior || props.registradoPor || undefined,
@@ -401,6 +409,7 @@ async function handleSubmit() {
         numeroSerie: numeroSerie.value || undefined,
         ubicacionId: ubicacionId.value || undefined,
         usuarioAsignado: eq ? usuarioAsignado.value : usuarioAsignado.value || undefined,
+        responsableId: eq ? responsableId.value : responsableId.value || undefined,
         puesto: eq ? puesto.value : puesto.value || undefined,
         fechaAsignacion: usuarioAsignado.value ? (eq?.fechaAsignacion ?? todayLocalDateString()) : eq ? '' : undefined,
       }
@@ -410,6 +419,7 @@ async function handleSubmit() {
           ? {
               ubicacionId: payload.ubicacionId,
               usuarioAsignado: payload.usuarioAsignado,
+              responsableId: payload.responsableId,
               puesto: payload.puesto,
               fechaAsignacion: payload.fechaAsignacion,
               responsivaUrl: payload.responsivaUrl,

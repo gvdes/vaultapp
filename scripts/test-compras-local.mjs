@@ -20,6 +20,7 @@ const ENTRADA = [
   "export * as vista from 'src/lib/vistaRol'",
   "export * as pend from 'src/lib/misPendientes'",
   "export * as alertas from 'src/lib/inventario/alertasControl'",
+  "export * as dirUtils from 'src/components/directorio/directorioUtils'",
   '',
 ].join('\n')
 /** Compila la lógica de Compras; con `apiUrl` el cliente de datos es la API (modoLocal = false), sin él es el modo demo local. */
@@ -764,6 +765,53 @@ try {
   P.user.value = null
   servidorProv.closeAllConnections?.()
   servidorProv.close()
+
+  // ------------------------------------------------------------------------------------------------ directorio: Adquisiciones administra a los solicitantes
+  seccion('Directorio: Adquisiciones da de alta, cambia de sucursal y desactiva SOLO solicitantes; los demás roles sin cambio')
+  const D = C.dirUtils
+  const todosRoles = C.ROLES_PARTICIPANTE.map((r) => r.id)
+  const pSol = C.listParticipantes().find((p) => p.roles.length === 1 && p.roles[0] === 'solicitante')
+  const pUriel = C.listParticipantes().find((p) => p.roles.includes('infraestructura'))
+  const pFin = C.listParticipantes().find((p) => p.roles.includes('finanzas'))
+  const pMixto = { ...pSol, roles: ['solicitante', 'auditor'] }
+  ok(!!pSol && !!pUriel && !!pFin, 'hay un solicitante puro, a Uriel (infraestructura) y a Finanzas en la demo')
+  ok(A_.canManageDirectorio('adquisiciones') && A_.canManageDirectorio('admin') && A_.canManageDirectorio('talento') && A_.canManageDirectorio('capturista') && A_.canManageDirectorio('mantenimiento'), 'Adquisiciones, Dirección, Talento, Soporte y Mantenimiento (solo colaboradores, Fase 1) entran a las acciones del directorio')
+  ok(['finanzas', 'tesoreria', 'cuentas_por_pagar', 'solicitante'].every((r) => !A_.canManageDirectorio(r)) && A_.canViewDirectorio('finanzas') && A_.canViewDirectorio('mantenimiento') && !A_.canViewDirectorio('cuentas_por_pagar'), 'los demás roles siguen sin administrar; quién lo ve no cambió')
+  ok(A_.canManageParticipante('adquisiciones', pSol) && A_.canManageParticipante('adquisiciones', undefined), 'Adquisiciones puede sobre un solicitante puro y en el alta')
+  ok(!A_.canManageParticipante('adquisiciones', pUriel) && !A_.canManageParticipante('adquisiciones', pFin) && !A_.canManageParticipante('adquisiciones', pMixto) && !A_.canManageParticipante('adquisiciones', { ...pSol, roles: [] }), 'Adquisiciones NO puede sobre Uriel, Finanzas, un solicitante con otro rol ni roles vacíos')
+  ok(A_.canManageParticipante('admin', pFin) && A_.canManageParticipante('admin', pUriel) && A_.canManageParticipante('admin', pSol), 'Dirección sigue pudiendo sobre todos')
+  for (const r of ['talento', 'capturista']) ok(A_.canManageParticipante(r, pSol) && A_.canManageParticipante(r, pUriel) && !A_.canManageParticipante(r, pFin) && !A_.canManageParticipante(r, { ...pSol, roles: ['comprador'] }), `${r}: igual que antes (todo menos roles de aprobación, tesorería, dirección o compras)`)
+  ok(['finanzas', 'tesoreria', 'cuentas_por_pagar', 'solicitante'].every((r) => !A_.canManageParticipante(r, pSol)), 'los demás roles no administran a nadie (Mantenimiento solo colaboradores: ver test:inventario)')
+  ok(JSON.stringify(A_.rolesAsignables('adquisiciones', todosRoles)) === '["solicitante"]' && A_.rolesAsignables('admin', todosRoles).length === todosRoles.length && !A_.rolesAsignables('talento', todosRoles).includes('finanzas') && A_.rolesAsignables('talento', todosRoles).includes('infraestructura') && A_.rolesAsignables('finanzas', todosRoles).length === 0, 'roles asignables: Adquisiciones solo «solicitante»; Dirección todos; Talento sin los de dinero')
+  ok(A_.canAssignRoles('adquisiciones', ['solicitante'], todosRoles) && !A_.canAssignRoles('adquisiciones', ['solicitante', 'finanzas'], todosRoles) && !A_.canAssignRoles('adquisiciones', ['comprador'], todosRoles) && !A_.canAssignRoles('adquisiciones', [], todosRoles) && A_.canAssignRoles('admin', ['finanzas'], todosRoles), 'canAssignRoles')
+  ok(A_.canSetTopeAprobacion('admin') && !A_.canSetTopeAprobacion('adquisiciones') && !A_.canSetTopeAprobacion('talento') && !A_.canSetTopeAprobacion('finanzas'), 'el tope de aprobación sigue siendo solo de Dirección')
+  ok(A_.MSG_ADQUISICIONES_SOLO_SOLICITANTES === 'Adquisiciones solo administra a los solicitantes (líderes de área); los demás perfiles los administra Dirección, Talento o Soporte.' && D.AVISO_ADQUISICIONES_SOLO_SOLICITANTES === A_.MSG_ADQUISICIONES_SOLO_SOLICITANTES && A_.MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES === 'Solo Dirección, Talento o Soporte administran este perfil.' && D.textoSoloLectura('adquisiciones') === A_.MSG_PERFIL_SOLO_LECTURA_ADQUISICIONES && D.textoSoloLectura('talento') === 'Solo Dirección lo edita o desactiva.', 'mensajes: el del servidor y la explicación de solo lectura')
+  ok(A_.esSoloSolicitante(['solicitante']) && !A_.esSoloSolicitante(['solicitante', 'auditor']) && !A_.esSoloSolicitante(['auditor']) && !A_.esSoloSolicitante([]), 'esSoloSolicitante: exactamente [solicitante]')
+  // Importación CSV con filas mixtas
+  const filaCsv = (correo, roles, extra = {}) => ({ linea: 2, nombre: 'Persona ' + correo, correo, area: '', sucursal: '', puesto: '', roles, rolesDeclarados: roles.length > 0, avisos: [], errores: [], ...extra })
+  const clasif = (role, fcsv, actualizar = false, existente) => D.clasificarFilaCsv(fcsv, { role, actualizar, existente })
+  const filasMixtas = [filaCsv('nuevo1@ejemplo.mx', ['solicitante']), filaCsv('nuevo2@ejemplo.mx', []), filaCsv('fin@ejemplo.mx', ['finanzas']), filaCsv('mix@ejemplo.mx', ['solicitante', 'comprador']), filaCsv('sin-nombre@ejemplo.mx', ['solicitante'], { errores: ['Falta el nombre.'] })]
+  const resAdq = filasMixtas.map((x) => clasif('adquisiciones', x))
+  ok(resAdq.map((x) => x.estado).join() === 'nuevo,nuevo,error,error,error', 'CSV de Adquisiciones: solicitantes y filas sin rol entran; finanzas y mixtas se rechazan; el resto sí se importa', resAdq.map((x) => x.estado))
+  ok(resAdq[1].roles.join() === 'solicitante' && /Sin roles: se asigna Solicitante/.test(resAdq[1].avisos.join()), 'sin roles → Solicitante')
+  ok(resAdq[2].errores[0] === D.AVISO_ADQUISICIONES_SOLO_SOLICITANTES && resAdq[3].errores[0] === D.AVISO_ADQUISICIONES_SOLO_SOLICITANTES, 'la fila rechazada trae el mensaje claro de Adquisiciones')
+  ok(clasif('adquisiciones', filaCsv(pSol.correo, ['solicitante']), true, pSol).estado === 'actualizar' && clasif('adquisiciones', filaCsv(pSol.correo, ['solicitante']), false, pSol).estado === 'duplicado', 'un solicitante que ya existe se actualiza (si se pide) o se omite')
+  const exUriel = clasif('adquisiciones', filaCsv(pUriel.correo, []), true, pUriel)
+  ok(exUriel.estado === 'duplicado' && /Solo Dirección, Talento o Soporte administran este perfil/.test(exUriel.avisos.join()), 'si el correo ya es de Uriel (otros roles) se omite aunque se pida actualizar, con la explicación', exUriel.avisos)
+  ok(clasif('admin', filasMixtas[2]).estado === 'nuevo' && clasif('admin', filasMixtas[3]).estado === 'nuevo' && clasif('admin', filaCsv(pFin.correo, ['finanzas']), true, pFin).estado === 'actualizar', 'Dirección: el CSV acepta todos los roles y actualiza a todos (sin cambio)')
+  const csvTalento = clasif('talento', filasMixtas[2])
+  ok(csvTalento.estado === 'error' && csvTalento.errores[0] === D.AVISO_SOLO_DIRECCION && clasif('talento', filaCsv('x@ejemplo.mx', ['infraestructura'])).estado === 'nuevo' && clasif('talento', filaCsv(pFin.correo, []), true, pFin).estado === 'duplicado', 'Talento: igual que antes (finanzas se rechaza con el aviso de Dirección; infraestructura sí)')
+  const fuenteUtils = fs.readFileSync(path.join(raiz, 'src/components/directorio/directorioUtils.js'), 'utf8')
+  ok(!/Supabase|cmp_participantes en/.test(fuenteUtils.slice(fuenteUtils.indexOf('export async function asegurarPersistido'), fuenteUtils.indexOf('export const ROLES_SOLO'))) && /tu rol no tiene permiso para hacer ese cambio en el directorio\. Avisa a Desarrollo/.test(fuenteUtils), 'asegurarPersistido ya no menciona Supabase: dice que el rol no tiene permiso y que avise a Desarrollo')
+  // Alta, cambio de sucursal, baja y reactivación de un solicitante (lógica del directorio en modo local)
+  const nuevoSol = await C.addParticipante({ nombre: 'Líder de Prueba (alta)', correo: 'lider.prueba@ejemplo.mx', area: 'Ventas', ubicacionId: 'suc-bolivia', roles: ['solicitante'] })
+  ok(A_.canManageParticipante('adquisiciones', nuevoSol) && nuevoSol.roles.join() === 'solicitante', 'el alta queda como solicitante puro (Adquisiciones puede seguir administrándolo)')
+  await C.updateParticipante(nuevoSol.id, { ubicacionId: 'suc-brasil-1' })
+  ok(C.getParticipante(nuevoSol.id).ubicacionId === 'suc-brasil-1', 'cambio de sucursal')
+  await C.setParticipanteActivo(nuevoSol.id, false, 'Cambió de área')
+  ok(!C.getParticipante(nuevoSol.id).activo && C.getParticipante(nuevoSol.id).motivoBaja === 'Cambió de área', 'baja con motivo (nada se borra)')
+  await C.setParticipanteActivo(nuevoSol.id, true)
+  ok(C.getParticipante(nuevoSol.id).activo === true, 'reactivación')
 
   // ------------------------------------------------------------------------------------------------ estilos
   seccion('Estilos: Quasar define `.flex { flex-wrap: wrap }`; una columna de alto fijo no debe partirse en varias columnas')

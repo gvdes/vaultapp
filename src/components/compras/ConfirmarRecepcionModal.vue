@@ -45,11 +45,7 @@
             <option v-for="f in familias" :key="f.id" :value="f.id">{{ f.nombre }} {{ f.modoInventario === 'serializado' ? '(pieza con serie)' : '(por cantidad)' }}</option>
           </select>
         </AppField>
-        <AppField label="Ubicación inicial">
-          <select v-model="ubicacionId" :class="selectClass">
-            <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}{{ u.id === UBICACION_STOCK_MAESTRO ? ' (bodega)' : '' }}</option>
-          </select>
-        </AppField>
+        <UbicacionSelect v-model="ubicacionId" label="Ubicación inicial" />
         <AppField label="Marca">
           <input v-model="marca" :class="inputClass" placeholder="p. ej. Motorola" />
         </AppField>
@@ -110,7 +106,8 @@ import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
 import { RUTAS_COMPRAS, confirmarRecepcion, formatoMoneda, getRecepcion } from 'src/lib/compras'
-import { UBICACION_STOCK_MAESTRO, getFamilia, listFamilias, listUbicaciones } from 'src/lib/inventario/comunes'
+import { UBICACION_STOCK_MAESTRO, getFamilia, listFamilias } from 'src/lib/inventario/comunes'
+import UbicacionSelect from 'components/inventario/UbicacionSelect.vue'
 import { existeSerie, serieControlable } from 'src/lib/inventario/sistemas'
 import { bump } from 'src/lib/reactive'
 import { useToast } from 'src/composables/useToast'
@@ -128,7 +125,6 @@ const d = computed(() => rec.value?.datos)
 
 const tipoDominio = computed(() => (rec.value?.destino === 'ti' ? 'sistemas' : 'mantenimiento'))
 const familias = computed(() => listFamilias(tipoDominio.value))
-const ubicaciones = computed(() => listUbicaciones().filter((u) => u.activo))
 
 const familiaSugerida = computed(() => rec.value?.datos.familiaSugeridaId)
 const familiaId = ref(rec.value?.datos.familiaSugeridaId ?? '')

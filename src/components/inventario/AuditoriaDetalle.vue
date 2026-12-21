@@ -37,7 +37,7 @@
     <div class="mb-3 rounded-xl border border-border bg-surface p-4 text-[12.5px]">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[14px] font-extrabold text-text">{{ getUbicacion(auditoria.ubicacionId)?.nombre ?? auditoria.ubicacionId }}</p>
+          <p class="text-[14px] font-extrabold text-text">{{ nombreUbicacion(auditoria.ubicacionId, auditoria.ubicacionId) }}</p>
           <p class="text-text-muted">
             {{ TIPO_AUDITORIA_LABEL[auditoria.tipo] }} · {{ MODALIDAD_LABEL[auditoria.modalidad] }}
             <template v-if="auditoria.auditorNombre"> · {{ auditoria.auditorNombre }}<template v-if="auditoria.auditorCorreo"> ({{ auditoria.auditorCorreo }})</template></template>
@@ -171,7 +171,7 @@ import AuditoriaEquipoRow from 'components/inventario/AuditoriaEquipoRow.vue'
 import AuditoriaMaterialRow from 'components/inventario/AuditoriaMaterialRow.vue'
 import DiscrepanciaEquipoRow from 'components/inventario/DiscrepanciaEquipoRow.vue'
 import DiscrepanciaMaterialRow from 'components/inventario/DiscrepanciaMaterialRow.vue'
-import { getUbicacion } from 'src/lib/inventario/comunes'
+import { nombreUbicacion } from 'src/lib/inventario/comunes'
 import {
   cerrarAuditoria,
   discrepanciasAuditoria,

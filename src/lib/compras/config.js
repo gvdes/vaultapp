@@ -12,7 +12,17 @@ import { modoLocal, errorDe, usuarioActual } from './store'
  * autorización de Finanzas). Menor a `umbralCotizacionSimple` (1,000) basta 1 cotización; a partir de él (>=) se exigen
  * `cotizacionesMinimas` (3) de proveedores DISTINTOS, salvo excepción documentada (especializado, adjudicación directa de CEO/DGA o urgencia): con ella basta 1.
  */
+/** Texto propuesto del compromiso de devolución de la responsiva (SPEC Fase 1 §4): lo edita Dirección en cmp_config `inv_responsiva_clausula`; validar con Legal/RH. */
+export const CLAUSULA_RESPONSIVA_DEFAULT =
+  'El responsable se obliga a conservar el equipo en buen estado, a usarlo solo para fines de la empresa y a devolverlo cuando termine su relación laboral o cuando se le requiera. En caso de no devolverlo, autoriza que se aplique el cargo correspondiente conforme a la política de la empresa y a la ley.'
+/** Aviso que acompaña a la cláusula (pantalla de edición y documentación). */
+export const AVISO_CLAUSULA_VALIDAR = 'Texto propuesto: validar con Legal/RH.'
+/** Días sin resolver a partir de los cuales una baja con adeudo genera alerta (cmp_config `inv_dias_adeudo_alerta`). */
+export const DIAS_ADEUDO_ALERTA_DEFAULT = 15
+
 export const CONFIG_DEFAULT = {
+  invResponsivaClausula: CLAUSULA_RESPONSIVA_DEFAULT,
+  invDiasAdeudoAlerta: DIAS_ADEUDO_ALERTA_DEFAULT,
   umbralCotizacionSimple: 1000,
   umbralSinCotizacion: 100,
   umbralDireccion: 50000,
@@ -28,6 +38,8 @@ export const CONFIG_DEFAULT = {
 
 /** Clave de cmp_config por campo de ConfigCompras. */
 const CLAVES = {
+  invResponsivaClausula: 'inv_responsiva_clausula',
+  invDiasAdeudoAlerta: 'inv_dias_adeudo_alerta',
   umbralCotizacionSimple: 'umbral_cotizacion_simple',
   umbralSinCotizacion: 'umbral_sin_cotizacion',
   umbralDireccion: 'umbral_direccion',
@@ -41,7 +53,12 @@ const CLAVES = {
   cotizadorPesos: 'cotizador_pesos',
 }
 
+/** Reglas de INVENTARIO guardadas en cmp_config: cambiarlas no invalida la confirmación de las reglas de Compras con Finanzas. */
+const CAMPOS_INVENTARIO = ['invResponsivaClausula', 'invDiasAdeudoAlerta']
+
 export const CONFIG_DESCRIPCIONES = {
+  invResponsivaClausula: 'Texto de compromiso de devolución que imprime la responsiva de equipo. Texto propuesto: validar con Legal/RH.',
+  invDiasAdeudoAlerta: 'Días que una baja con equipos no devueltos puede seguir sin resolver antes de alertar a Dirección y Talento.',
   umbralCotizacionSimple: 'Compras menores a este monto: basta 1 cotización. A partir de este monto (inclusive) se requieren las cotizaciones mínimas de proveedores distintos, salvo excepción documentada.',
   umbralSinCotizacion: 'Compras con monto MENOR a este valor no requieren cotización: solo el registro del proveedor y el monto; siguen requiriendo autorización de Finanzas.',
   umbralDireccion: 'Aviso a Dirección: por encima de este monto (MXN) Dirección recibe un correo informativo (sin botones) cuando la compra se envía a autorización. Dirección NO aprueba: la autoriza Finanzas.',
@@ -80,6 +97,11 @@ function desdeMapa(mapa) {
     const v = Number(mapa[k])
     return mapa[k] !== undefined && Number.isFinite(v) ? v : def
   }
+  // Inventario: cláusula de la responsiva (texto, o {texto} si viene como objeto jsonb) y días de alerta de adeudos.
+  const claus = mapa[CLAVES.invResponsivaClausula]
+  const textoClaus = typeof claus === 'string' ? claus : typeof claus?.texto === 'string' ? claus.texto : ''
+  out.invResponsivaClausula = textoClaus.trim() ? textoClaus.trim() : CLAUSULA_RESPONSIVA_DEFAULT
+  out.invDiasAdeudoAlerta = Math.max(1, Math.round(num(CLAVES.invDiasAdeudoAlerta, out.invDiasAdeudoAlerta)))
   out.umbralCotizacionSimple = num(CLAVES.umbralCotizacionSimple, out.umbralCotizacionSimple)
   out.umbralSinCotizacion = Math.max(0, num(CLAVES.umbralSinCotizacion, out.umbralSinCotizacion))
   out.umbralDireccion = num(CLAVES.umbralDireccion, out.umbralDireccion)
@@ -148,7 +170,7 @@ export async function setConfig(campo, valor) {
   }
   cache = next
   // Cambiar una regla invalida la confirmación anterior: Finanzas debe volver a validar los valores nuevos.
-  if (confirmadas) await guardarConfirmadas(null)
+  if (confirmadas && !CAMPOS_INVENTARIO.includes(campo)) await guardarConfirmadas(null)
   registrarBitacora({
     tabla: 'cmp_config',
     registroId: CLAVES[campo],

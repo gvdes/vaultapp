@@ -6,19 +6,10 @@
         <p class="text-[13px] text-text-muted">{{ vista.subtitulo }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <label v-if="vista.kpisInventario" class="flex items-center gap-2 text-[12px] font-semibold text-text-muted">
+        <div v-if="vista.kpisInventario" class="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-text-muted">
           <span>Sucursal</span>
-          <select
-            v-model="scope"
-            class="h-9 max-w-[16rem] rounded-lg border border-border bg-surface px-3 text-[12px] font-bold text-text outline-none transition-colors hover:bg-surface-hover focus:border-vz-blue"
-            aria-label="Filtrar tablero por sucursal"
-          >
-            <option value="todas">Todas las sucursales</option>
-            <optgroup v-for="g in gruposUbicacion" :key="g.label" :label="g.label">
-              <option v-for="u in g.items" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-            </optgroup>
-          </select>
-        </label>
+          <UbicacionSelect v-model="scopeSel" class="w-[16rem] max-w-full" todas="Todas las sucursales" titulo="Filtrar tablero por ubicación" compacto />
+        </div>
         <button
           v-if="enSucursal"
           type="button"
@@ -445,7 +436,8 @@ import SucursalFicha from 'components/SucursalFicha.vue'
 import MisPendientes from 'components/MisPendientes.vue'
 import StockResumen from 'components/StockResumen.vue'
 import { getResumenCompras, requisicionesPorArea, requisicionesPorEstado } from 'src/lib/misPendientes'
-import { getUbicacion, getFamilia, listUbicaciones } from 'src/lib/inventario/comunes'
+import { enUbicacion, getFamilia, nombreUbicacion, sitioDe } from 'src/lib/inventario/comunes'
+import UbicacionSelect from 'components/inventario/UbicacionSelect.vue'
 import { listEquipos, getEquipo, listMovimientos } from 'src/lib/inventario/sistemas'
 import { materialesBajoMinimo, listMateriales, listEntradas, listSalidas, listConsumos, getMaterial } from 'src/lib/inventario/mantenimiento'
 import { valorOriginalSistemas, valorActualSistemas } from 'src/lib/inventario/analisisSistemas'
@@ -531,17 +523,10 @@ const vistaCompras = ref('estado')
 const scope = ref('todas')
 const enSucursal = computed(() => scope.value !== 'todas')
 const verFicha = ref(false)
-const nombreScope = computed(() => getUbicacion(scope.value)?.nombre ?? scope.value)
-const enScope = (ubicacionId) => !enSucursal.value || ubicacionId === scope.value
-
-const gruposUbicacion = computed(() => {
-  const ubis = [...listUbicaciones()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-  return [
-    { label: 'Sucursales', items: ubis.filter((u) => u.tipo === 'sucursal') },
-    { label: 'Cedis', items: ubis.filter((u) => u.tipo === 'cedis') },
-    { label: 'Oficinas', items: ubis.filter((u) => u.tipo === 'oficina') },
-  ].filter((g) => g.items.length > 0)
-})
+const nombreScope = computed(() => nombreUbicacion(scope.value, scope.value))
+// El selector usa '' para «todas»; el tablero lo maneja como 'todas'. Filtrar por un nodo incluye a sus descendientes.
+const scopeSel = computed({ get: () => (scope.value === 'todas' ? '' : scope.value), set: (v) => (scope.value = v || 'todas') })
+const enScope = (ubicacionId) => !enSucursal.value || enUbicacion(ubicacionId, scope.value)
 
 function valorEquipo(e) {
   const familia = getFamilia(e.familiaId)
@@ -576,7 +561,7 @@ const invertidoTotal = computed(() => {
   const eq = equiposScope.value.reduce((s, e) => s + (e.costoTotal || 0), 0)
   const existencia = materialesScope.value.reduce((s, m) => s + m.cantidadActual * (m.costoUnitario || 0), 0)
   const consumido = dom.value === 'sistemas' ? 0 : listConsumos()
-    .filter((s) => s.ubicacionDestinoId === scope.value)
+    .filter((s) => enUbicacion(s.ubicacionDestinoId, scope.value))
     .reduce((s, sal) => s + sal.cantidad * (getMaterial(sal.materialId)?.costoUnitario ?? 0), 0)
   return eq + existencia + consumido
 })
@@ -602,14 +587,16 @@ const valorPorUbicacion = computed(() => {
     .filter((e) => e.estado !== 'baja')
     .forEach((e) => {
       if (!e.ubicacionId) return
-      valorPorUbicacionMap.set(e.ubicacionId, (valorPorUbicacionMap.get(e.ubicacionId) ?? 0) + valorEquipo(e))
+      const sitio = sitioDe(e.ubicacionId)?.id ?? e.ubicacionId
+      valorPorUbicacionMap.set(sitio, (valorPorUbicacionMap.get(sitio) ?? 0) + valorEquipo(e))
     })
   materialesDominio.value.forEach((m) => {
     if (!m.ubicacionId) return
-    valorPorUbicacionMap.set(m.ubicacionId, (valorPorUbicacionMap.get(m.ubicacionId) ?? 0) + m.cantidadActual * m.costoUnitario)
+    const sitio = sitioDe(m.ubicacionId)?.id ?? m.ubicacionId
+    valorPorUbicacionMap.set(sitio, (valorPorUbicacionMap.get(sitio) ?? 0) + m.cantidadActual * m.costoUnitario)
   })
   return Array.from(valorPorUbicacionMap.entries())
-    .map(([ubicacionId, valor]) => ({ nombre: getUbicacion(ubicacionId)?.nombre ?? ubicacionId, valor }))
+    .map(([ubicacionId, valor]) => ({ nombre: nombreUbicacion(ubicacionId, ubicacionId), valor }))
     .sort((a, b) => b.valor - a.valor)
     .slice(0, 5)
 })
@@ -634,7 +621,7 @@ const perdidasAnio = computed(() =>
   listCargosPerdida()
     .filter((c) => new Date(c.fecha).getFullYear() === anioActual)
     .filter((c) => !dom.value || enDom(getEquipo(c.equipoId)?.familiaId))
-    .filter((c) => !enSucursal.value || getEquipo(c.equipoId)?.ubicacionId === scope.value)
+    .filter((c) => !enSucursal.value || enUbicacion(getEquipo(c.equipoId)?.ubicacionId, scope.value))
     .reduce((s, c) => s + c.valorCobrado, 0),
 )
 
@@ -664,18 +651,18 @@ const actividad = computed(() => {
   const items = []
   listMovimientos().forEach((m) => {
     if (dom.value && !enDom(getEquipo(m.equipoId)?.familiaId)) return
-    if (getEquipo(m.equipoId)?.ubicacionId !== id && m.ubicacionNuevaId !== id && m.ubicacionAnteriorId !== id) return
+    if (!enUbicacion(getEquipo(m.equipoId)?.ubicacionId, id) && !enUbicacion(m.ubicacionNuevaId, id) && !enUbicacion(m.ubicacionAnteriorId, id)) return
     const equipo = getEquipo(m.equipoId)
     items.push({ id: `mov-${m.id}`, fecha: m.fecha, texto: `${equipo?.modelo || equipo?.numeroSerie || 'Equipo'}: ${m.tipo.replace('_', ' ')}` })
   })
   listEntradas().forEach((e) => {
     const material = getMaterial(e.materialId)
-    if (material?.ubicacionId !== id || !enDom(material.familiaId)) return
+    if (!enUbicacion(material?.ubicacionId, id) || !enDom(material.familiaId)) return
     items.push({ id: `ent-${e.id}`, fecha: e.createdAt, texto: `Entrada de ${material.nombre}: +${e.cantidad}` })
   })
   listSalidas().forEach((s) => {
     const material = getMaterial(s.materialId)
-    if ((s.ubicacionDestinoId !== id && material?.ubicacionId !== id) || !enDom(material?.familiaId)) return
+    if ((!enUbicacion(s.ubicacionDestinoId, id) && !enUbicacion(material?.ubicacionId, id)) || !enDom(material?.familiaId)) return
     items.push({ id: `sal-${s.id}`, fecha: s.createdAt, texto: `${s.tipo === 'traslado' ? 'Traslado' : 'Salida'} de ${material?.nombre ?? 'material'}: -${s.cantidad}` })
   })
   solicitudesScope.value.forEach((s) => {

@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../supabase'
 import { loadAllCaches } from '../dataSync'
-import { getFamilia, getUbicacion } from './comunes'
+import { getFamilia, nombreUbicacion } from './comunes'
 import { getEquipo } from './sistemas'
 import { getMaterial } from './mantenimiento'
 
@@ -17,7 +17,7 @@ import { getMaterial } from './mantenimiento'
  * @property {string} [modelo]
  * @property {string} [marca]
  * @property {string} [numeroSerie]
- * @property {string} [ubicacion]
+ * @property {string} [ubicacion] - Ruta completa («Sucursal › Piso 2 › Bodega»). Con servidor la trae el RPC (`ubicacion_ruta`, o `ubicacion` ya con la ruta); en modo local se calcula.
  * @property {string} [usuarioAsignado]
  * @property {string} [areaDepartamento]
  * @property {string} estado
@@ -47,7 +47,7 @@ export async function fetchEquipoPublico(id) {
       modelo: r.modelo ?? undefined,
       marca: r.marca ?? undefined,
       numeroSerie: r.numero_serie ?? undefined,
-      ubicacion: r.ubicacion ?? undefined,
+      ubicacion: r.ubicacion_ruta ?? r.ubicacion ?? undefined,
       usuarioAsignado: r.usuario_asignado ?? undefined,
       areaDepartamento: r.area_departamento ?? undefined,
       estado: r.estado,
@@ -63,7 +63,7 @@ export async function fetchEquipoPublico(id) {
     modelo: e.modelo,
     marca: e.marca,
     numeroSerie: e.numeroSerie,
-    ubicacion: getUbicacion(e.ubicacionId)?.nombre,
+    ubicacion: nombreUbicacion(e.ubicacionId, '') || undefined,
     usuarioAsignado: e.usuarioAsignado,
     areaDepartamento: e.areaDepartamento,
     estado: e.estado,
@@ -84,7 +84,7 @@ export async function fetchMaterialPublico(id) {
       descripcion: r.descripcion ?? undefined,
       unidadMedida: r.unidad_medida,
       cantidadActual: Number(r.cantidad_actual ?? 0),
-      ubicacion: r.ubicacion ?? undefined,
+      ubicacion: r.ubicacion_ruta ?? r.ubicacion ?? undefined,
     }
   }
   await loadAllCaches()
@@ -98,6 +98,6 @@ export async function fetchMaterialPublico(id) {
     descripcion: m.descripcion,
     unidadMedida: m.unidadMedida,
     cantidadActual: m.cantidadActual,
-    ubicacion: getUbicacion(m.ubicacionId)?.nombre,
+    ubicacion: nombreUbicacion(m.ubicacionId, '') || undefined,
   }
 }

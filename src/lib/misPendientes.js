@@ -39,6 +39,8 @@ import {
   resumenCompra,
   resumenDinero,
 } from './compras'
+import { comprasActivo } from './modulos'
+import { pendientesAdeudo } from './inventario/bajasAdeudo'
 
 /**
  * "Mis pendientes": lo que cada rol puede (y debe) hacer ahora, con severidad, conteo y la pantalla donde se resuelve.
@@ -107,6 +109,8 @@ function masViejaTexto(v) {
 export function getMisPendientes(role) {
   track()
   if (!rolTienePendientes(role)) return []
+  // Compras apagado (Fase 1 «solo inventario»): los perfiles que solo trabajan en Compras no tienen pendientes.
+  if (!comprasActivo() && ['finanzas', 'tesoreria', 'cuentas_por_pagar'].includes(role)) return []
   const now = Date.now()
   const out = []
   const push = (p) => {
@@ -114,7 +118,7 @@ export function getMisPendientes(role) {
   }
 
   // Requisiciones (se calculan una vez por llamada; solo los roles de Compras las necesitan).
-  const todas = ['admin', 'adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar'].includes(role)
+  const todas = comprasActivo() && ['admin', 'adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar'].includes(role)
     ? listRequisiciones().filter((r) => r.estado !== 'rechazada' && r.estado !== 'cancelada').map(infoRequisicion)
     : []
   const en = (estado) => todas.filter((i) => i.req.estado === estado)
@@ -175,6 +179,7 @@ export function getMisPendientes(role) {
   }
 
   const recepciones = (destino) => {
+    if (!comprasActivo()) return null
     const lista = recepcionesPendientes(destino)
     if (lista.length === 0) return null
     const masVieja = Math.min(...lista.map((r) => r.createdAt))
@@ -374,6 +379,10 @@ export function getMisPendientes(role) {
   }
 
   // -------------------------------------------------------------------------------------------------------------------
+  // Baja de personal: cargos por equipos no devueltos que Talento/Dirección todavía no resuelven (tarjeta «Cargos pendientes»).
+  if (role === 'admin' || role === 'talento') push(pendientesAdeudo(now))
+
+  // -------------------------------------------------------------------------------------------------------------------
   if (role === 'admin') {
     const abiertas = todas.filter((i) => esAbierta(i.req.estado))
     push(
@@ -430,7 +439,7 @@ export function getMisPendientes(role) {
     )
     // Las altas de compras ya salen arriba como pendientes propios; aquí quedan las demás (inventario, dinero, funciones).
     const REGLAS_YA_CUBIERTAS = ['requisicion_estancada', 'autorizacion_lenta', 'urgente_abierta']
-    const altas = getAlertasControl(undefined, { incluirCompras: true }).filter((a) => a.severidad === 'alta' && !REGLAS_YA_CUBIERTAS.includes(a.regla))
+    const altas = getAlertasControl(undefined, { incluirCompras: comprasActivo(), incluirAdeudos: true }).filter((a) => a.severidad === 'alta' && !REGLAS_YA_CUBIERTAS.includes(a.regla))
     if (altas.length > 0) {
       push({
         id: 'alertas-altas',

@@ -1,6 +1,6 @@
 import { track } from '../reactive'
 import { parseLocalDate, toLocalDateString } from '../dateUtils'
-import { getFamilia, getUbicacion } from './comunes'
+import { enUbicacion, getFamilia, getUbicacion, idsConDescendientesDe, nombreUbicacion as rutaDeUbicacion } from './comunes'
 import { listEquipos, listMovimientos } from './sistemas'
 import { listMateriales, listEntradas, listSalidas } from './mantenimiento'
 import { listResponsivas } from './responsivas'
@@ -251,7 +251,8 @@ function tsFecha(fecha) {
 }
 
 function nombreUbicacion(id) {
-  return (id && getUbicacion(id)?.nombre) || id || 'Sin ubicación'
+  // Ruta completa («Sucursal › Piso 2 › Bodega») cuando la ubicación está dentro de otra.
+  return (id && getUbicacion(id) && rutaDeUbicacion(id)) || id || 'Sin ubicación'
 }
 
 function pisoDe(nombre) {
@@ -334,7 +335,7 @@ function itemDeEquipo(e, familia, vigentes, now) {
     serie: e.numeroSerie,
     ubicacionId: e.ubicacionId ?? '',
     ubicacion,
-    piso: pisoDe(ubicacion),
+    piso: pisoDe(getUbicacion(e.ubicacionId)?.nombre ?? ubicacion),
     responsable,
     puesto: e.puesto,
     area: e.areaDepartamento,
@@ -385,7 +386,7 @@ function itemDeMaterial(m, familia) {
     marca: m.marca,
     ubicacionId: m.ubicacionId ?? '',
     ubicacion,
-    piso: pisoDe(ubicacion),
+    piso: pisoDe(getUbicacion(m.ubicacionId)?.nombre ?? ubicacion),
     estado,
     estadoLabel: ESTADO_ITEM_LABEL[estado] ?? estado,
     costoOriginal: valor,
@@ -454,7 +455,7 @@ function fusionarAlertas(ids, dominio) {
 function auditoriaDe(ids, now, dominio) {
   const todas = listAuditorias().filter((a) => !dominio || a.tipo === dominio)
   const porUbicacion = ids.map((id) => {
-    const propias = todas.filter((a) => a.ubicacionId === id)
+    const propias = todas.filter((a) => enUbicacion(a.ubicacionId, id) || enUbicacion(id, a.ubicacionId))
     const cerradas = propias.filter((a) => a.estado === 'completada').sort((a, b) => (b.fechaCierre ?? b.fechaInicio) - (a.fechaCierre ?? a.fechaInicio))
     const ultima = cerradas[0]
     const ultimaFecha = ultima ? (ultima.fechaCierre ?? ultima.fechaInicio) : null
@@ -604,7 +605,8 @@ export function getFichaSucursal(ubicacionIds, opts = {}) {
   track()
   const now = Date.now()
   const ids = [...new Set(ubicacionIds.filter(Boolean))]
-  const set = new Set(ids)
+  // Una ubicación incluye todo lo que está dentro de ella (sus descendientes en el árbol).
+  const set = new Set(ids.flatMap((id) => [...idsConDescendientesDe(id)]))
   const limite = opts.limiteMovimientos ?? 12
   /** Alcance por rol: con `dominio` la ficha solo incluye ese dominio (Soporte = TI, Mantenimiento = mantenimiento). */
   const dFicha = opts.dominio === 'sistemas' ? 'ti' : opts.dominio
@@ -748,7 +750,8 @@ export function getFichaSucursal(ubicacionIds, opts = {}) {
     g.partidas += 1
     valorPorUbi.set(i.ubicacionId, g)
   }
-  const ubicaciones = ids.map((id) => ({
+  const idsMostrados = [...set].filter((id) => ids.includes(id) || valorPorUbi.has(id))
+  const ubicaciones = idsMostrados.map((id) => ({
     id,
     nombre: nombreUbicacion(id),
     piso: pisoDe(nombreUbicacion(id)),
@@ -762,7 +765,7 @@ export function getFichaSucursal(ubicacionIds, opts = {}) {
     tipo,
     tipoLabel: TIPO_LABEL[tipo] ?? tipo,
     ubicaciones,
-    agrupada: ids.length > 1,
+    agrupada: ids.length > 1 || set.size > ids.length,
     kpis,
     familias,
     responsables,

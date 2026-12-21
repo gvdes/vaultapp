@@ -7,7 +7,7 @@
         <p style="font-size: 18px; font-weight: 800; color: #1e3a8a; margin: 0">{{ esDevolucion ? 'Constancia de devolución de equipo' : 'Carta responsiva de equipo' }}</p>
         <p style="margin: 2px 0 0">Folio: <strong>{{ responsiva.folio }}</strong></p>
         <p style="margin: 0">Fecha: <strong>{{ fechaLarga }}</strong></p>
-        <p style="margin: 0">Ubicación: <strong>{{ ubicacion?.nombre ?? '—' }}</strong></p>
+        <p style="margin: 0">Ubicación: <strong>{{ ubicacion }}</strong></p>
       </div>
     </div>
 
@@ -29,11 +29,11 @@
       <tbody>
         <tr>
           <td :style="celdaClave">Nombre</td>
-          <td :style="celdaValor">{{ (esDevolucion ? responsiva.entregadoPor : responsiva.responsable) || '—' }}</td>
+          <td :style="celdaValor">{{ (esDevolucion ? responsiva.entregadoPor : receptor.nombre) || '—' }}</td>
         </tr>
         <tr v-if="!esDevolucion">
           <td :style="celdaClave">Puesto</td>
-          <td :style="celdaValor">{{ responsiva.puesto || '—' }}</td>
+          <td :style="celdaValor">{{ receptor.puesto || '—' }}</td>
         </tr>
         <tr>
           <td :style="celdaClave">Entregado por</td>
@@ -53,6 +53,12 @@
     <ol v-else style="margin: 0; padding-left: 18px; text-align: justify">
       <li v-for="(c, i) in clausulas" :key="i" style="margin-bottom: 4px">{{ c }}</li>
     </ol>
+
+    <!-- Compromiso de devolución: texto editable por Dirección (cmp_config inv_responsiva_clausula; Directorio → Reglas de inventario) -->
+    <template v-if="!esDevolucion">
+      <h3 :style="tituloSeccion">Compromiso de devolución</h3>
+      <p data-test="clausula-devolucion" style="margin: 0; text-align: justify">{{ clausulaDevolucion }}</p>
+    </template>
 
     <div v-if="!esDevolucion" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 56px">
       <div v-for="f in firmas" :key="f.rol" style="text-align: center">
@@ -79,9 +85,11 @@
 import { computed } from 'vue'
 import Logo from 'components/Logo.vue'
 import { getEquipo } from 'src/lib/inventario/sistemas'
-import { getFamilia, getUbicacion } from 'src/lib/inventario/comunes'
+import { getFamilia, nombreUbicacion } from 'src/lib/inventario/comunes'
+import { responsableMostrado } from 'src/lib/inventario/responsables'
 import { calcularValorDepreciado } from 'src/lib/inventario/depreciacion'
 import { parseLocalDate } from 'src/lib/dateUtils'
+import { getConfig } from 'src/lib/compras/config'
 
 const props = defineProps({ responsiva: { type: Object, required: true } })
 
@@ -101,7 +109,9 @@ const celdaValor = 'border: 1px solid #d1d5db; padding: 4px 8px'
 const esDevolucion = computed(() => props.responsiva.tipo === 'devolucion')
 const equipo = computed(() => getEquipo(props.responsiva.equipoId))
 const familia = computed(() => getFamilia(equipo.value?.familiaId))
-const ubicacion = computed(() => getUbicacion(props.responsiva.ubicacionId))
+const ubicacion = computed(() => nombreUbicacion(props.responsiva.ubicacionId))
+// Quien recibe: si está ligado al Directorio se imprime su nombre y puesto actuales; si no (registro antiguo), el texto guardado.
+const receptor = computed(() => responsableMostrado({ responsableId: props.responsiva.responsableId, nombre: props.responsiva.responsable, puesto: props.responsiva.puesto }))
 const fechaLarga = computed(() => parseLocalDate(props.responsiva.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }))
 const valorActual = computed(() => (equipo.value && familia.value ? currency.format(calcularValorDepreciado(equipo.value, familia.value)) : '—'))
 
@@ -114,6 +124,8 @@ const filasEquipo = computed(() => [
   ['Valor actual estimado (depreciado)', valorActual.value],
 ])
 
+const clausulaDevolucion = computed(() => getConfig().invResponsivaClausula)
+
 const clausulas = [
   'El colaborador que firma recibe el equipo descrito en buen estado de funcionamiento y se hace responsable de su custodia y cuidado mientras permanezca bajo su resguardo.',
   'El equipo es propiedad de la empresa y se destina exclusivamente a fines laborales; no debe utilizarse para actividades personales ni de terceros.',
@@ -124,7 +136,7 @@ const clausulas = [
 ]
 
 const firmas = computed(() => [
-  { rol: 'Recibe', detalle: `Colaborador – responsable del equipo${props.responsiva.responsable ? `: ${props.responsiva.responsable}` : ''}` },
+  { rol: 'Recibe', detalle: `Colaborador – responsable del equipo${receptor.value.nombre ? `: ${receptor.value.nombre}` : ''}` },
   { rol: 'Entrega', detalle: `Soporte e Infraestructura / responsable anterior${props.responsiva.entregadoPor ? `: ${props.responsiva.entregadoPor}` : ''}` },
   { rol: 'Autoriza', detalle: `Gerente de área${props.responsiva.autorizadoPor ? `: ${props.responsiva.autorizadoPor}` : ''}` },
 ])

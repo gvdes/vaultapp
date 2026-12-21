@@ -17,7 +17,8 @@ import { registrarBitacora, cambios } from '../bitacora'
  * @property {string} folio
  * @property {string} fecha - YYYY-MM-DD (hora local).
  * @property {ResponsivaTipo} tipo
- * @property {string} [responsable] - Colaborador que recibe (responsable real del equipo).
+ * @property {string} [responsable] - Colaborador que recibe (responsable real del equipo): nombre mostrado.
+ * @property {string} [responsableId] - Persona del Directorio (cmp_participantes.id) que recibe (responsable_id).
  * @property {string} [puesto]
  * @property {string} [ubicacionId]
  * @property {string} [entregadoPor] - Quien entrega (responsable anterior o Soporte).
@@ -53,6 +54,7 @@ function fromRow(r) {
     fecha: String(r.fecha ?? '').slice(0, 10),
     tipo: r.tipo ?? 'entrega',
     responsable: r.responsable ?? undefined,
+    responsableId: r.responsable_id ?? undefined,
     puesto: r.puesto ?? undefined,
     ubicacionId: r.ubicacion_id ?? undefined,
     entregadoPor: r.entregado_por ?? undefined,
@@ -72,6 +74,7 @@ function toRow(r) {
   if (r.fecha !== undefined) row.fecha = r.fecha
   if (r.tipo !== undefined) row.tipo = r.tipo
   if (r.responsable !== undefined) row.responsable = r.responsable || null
+  if (r.responsableId !== undefined) row.responsable_id = r.responsableId || null
   if (r.puesto !== undefined) row.puesto = r.puesto || null
   if (r.ubicacionId !== undefined) row.ubicacion_id = r.ubicacionId || null
   if (r.entregadoPor !== undefined) row.entregado_por = r.entregadoPor || null

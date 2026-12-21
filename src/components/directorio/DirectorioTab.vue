@@ -6,10 +6,13 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
       </svg>
       <p>
-        <b class="text-text">Este directorio es la única fuente de personas.</b> De aquí salen los solicitantes de la liga pública, los aprobadores y los responsables de equipo. El
-        <b class="text-text">correo registrado es donde llegan los avisos</b> de cada requisición. Los cambios conservan su historial en la bitácora; nada se borra: las personas se
+        <b class="text-text">Este directorio es la única fuente de personas.</b> <template v-if="comprasOn">De aquí salen los solicitantes de la liga pública, los aprobadores y los responsables de equipo. El
+        <b class="text-text">correo registrado es donde llegan los avisos</b> de cada requisición.</template>
+        <template v-else>De aquí salen los responsables de los equipos y los avisos de la plataforma (el <b class="text-text">correo registrado es donde llegan</b>). Una persona con equipos a su nombre no se da de baja sin devolverlos o registrar su cargo.</template> Los cambios conservan su historial en la bitácora; nada se borra: las personas se
         <b class="text-text">desactivan</b> y pueden reactivarse.
         <template v-if="!puedeEditar"> Tu rol consulta el directorio en solo lectura.</template>
+        <template v-else-if="esMantenimiento"> Mantenimiento da de alta, cambia de sucursal y desactiva <b class="text-text">solo a los colaboradores y solicitantes</b> (personas sin otro rol de proceso); los demás perfiles los administra Dirección, Talento o Soporte (se muestran en solo lectura).</template>
+        <template v-else-if="esAdquisiciones"> Adquisiciones da de alta, cambia de sucursal y desactiva <b class="text-text">solo a los solicitantes (líderes de área)</b>; los demás perfiles los administra Dirección, Talento o Soporte (se muestran en solo lectura).</template>
       </p>
     </div>
 
@@ -132,7 +135,7 @@
               <td class="px-3 py-2.5">
                 <StatusPill :label="p.activo ? 'Activo' : 'Desactivado'" :tone="p.activo ? 'success' : 'neutral'" />
                 <p v-if="!p.activo" class="mt-1 break-words text-[11.5px] text-text-muted">{{ textoMotivo(p) }}</p>
-                <p v-if="puedeEditar && soloDireccion(p)" class="mt-1.5 text-[11.5px] text-text-soft">Solo Dirección lo edita. <button type="button" class="font-bold text-vz-blue hover:underline" @click="editar(p)">Ver</button></p>
+                <p v-if="puedeEditar && soloDireccion(p)" class="mt-1.5 text-[11.5px] text-text-soft" data-test="solo-lectura">{{ textoSoloLectura(rolUsuario) }} <button type="button" class="font-bold text-vz-blue hover:underline" @click="editar(p)">Ver</button></p>
                 <div v-else-if="puedeEditar" class="mt-1.5 flex gap-3 text-[12px] font-bold">
                   <button type="button" class="text-vz-blue hover:underline" @click="editar(p)">Editar</button>
                   <button v-if="p.activo" type="button" class="text-vz-danger hover:underline" @click="desactivar(p)">Desactivar</button>
@@ -163,7 +166,7 @@
           </div>
           <p v-if="!p.activo" class="mt-2 break-words text-[12px] text-text-muted">{{ textoMotivo(p) }}</p>
           <div v-if="puedeEditar && soloDireccion(p)" class="mt-2.5">
-            <p class="mb-1 text-[11.5px] text-text-soft">Solo Dirección lo edita o desactiva.</p>
+            <p class="mb-1 text-[11.5px] text-text-soft" data-test="solo-lectura">{{ textoSoloLectura(rolUsuario) }}</p>
             <button type="button" class="h-8 w-full rounded-lg border border-border bg-surface text-[12.5px] font-bold text-vz-blue hover:bg-surface-hover" @click="editar(p)">Ver</button>
           </div>
           <div v-else-if="puedeEditar" class="mt-2.5 flex gap-2">
@@ -203,19 +206,24 @@ import {
   nombreUbicacionParticipante,
   setParticipanteActivo,
 } from 'src/lib/compras'
-import { listUbicaciones } from 'src/lib/inventario/comunes'
+import { listSitios } from 'src/lib/inventario/comunes'
 import { useAuth } from 'src/lib/auth'
+import { canManageParticipante } from 'src/lib/access'
+import { comprasActivo } from 'src/lib/modulos'
 import ParticipanteModal from './ParticipanteModal.vue'
 import DesactivarModal from './DesactivarModal.vue'
 import ImportarCsvModal from './ImportarCsvModal.vue'
-import { ROL_CORTO, asegurarPersistido, coberturaCritica, esRolCritico, fechaCorta, normalizar, pistasCorreo, rolesVisibles, seguroExcel, textoTope, tieneRolSoloDireccion } from './directorioUtils'
+import { ROL_CORTO, asegurarPersistido, coberturaCritica, esRolCritico, fechaCorta, normalizar, pistasCorreo, rolesVisibles, seguroExcel, textoSoloLectura, textoTope } from './directorioUtils'
 
 defineProps({ puedeEditar: { type: Boolean, required: true } })
 
 const { user } = useAuth()
-const esAdmin = computed(() => user.value?.role === 'admin')
-/** Personas con roles de aprobación/tesorería/dirección/compras: solo Dirección las edita o desactiva. */
-const soloDireccion = (p) => !esAdmin.value && tieneRolSoloDireccion(p.roles)
+const rolUsuario = computed(() => user.value?.role)
+const esAdquisiciones = computed(() => rolUsuario.value === 'adquisiciones')
+const esMantenimiento = computed(() => rolUsuario.value === 'mantenimiento')
+const comprasOn = computed(() => comprasActivo())
+/** Personas que este rol NO puede administrar (solo lectura): Adquisiciones solo administra solicitantes; Talento y Soporte no tocan roles de aprobación, tesorería, dirección o compras. */
+const soloDireccion = (p) => !canManageParticipante(rolUsuario.value ?? '', p)
 
 const confirmar = useConfirm()
 const toast = useToast()
@@ -255,7 +263,7 @@ const cobertura = computed(() => coberturaCritica())
 const areas = computed(() => [...new Set(todas.value.map((p) => p.area).filter((a) => Boolean(a)))].sort((a, b) => a.localeCompare(b, 'es')))
 const sucursales = computed(() => {
   const usadas = new Set(todas.value.map((p) => p.ubicacionId).filter(Boolean))
-  return listUbicaciones()
+  return listSitios()
     .filter((u) => usadas.has(u.id))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 })

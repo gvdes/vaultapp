@@ -92,7 +92,7 @@
 <script setup>
 import { computed } from 'vue'
 import Logo from 'components/Logo.vue'
-import { getUbicacion } from 'src/lib/inventario/comunes'
+import { nombreUbicacion } from 'src/lib/inventario/comunes'
 import { getEquipo } from 'src/lib/inventario/sistemas'
 import { getMaterial } from 'src/lib/inventario/mantenimiento'
 import {
@@ -110,7 +110,7 @@ import {
 const props = defineProps({ auditoriaId: { type: String, required: true } })
 
 const auditoria = computed(() => getAuditoria(props.auditoriaId))
-const ubicacion = computed(() => (auditoria.value ? getUbicacion(auditoria.value.ubicacionId) : undefined))
+const ubicacionNombre = computed(() => (auditoria.value ? nombreUbicacion(auditoria.value.ubicacionId, '') : ''))
 const items = computed(() => listItems(props.auditoriaId))
 const discrepancias = computed(() => discrepanciasAuditoria(props.auditoriaId))
 const exactitud = computed(() => exactitudAuditoria(props.auditoriaId))
@@ -136,7 +136,7 @@ const filasDatos = computed(() => {
   const a = auditoria.value
   if (!a) return []
   const filas = [
-    ['Sucursal / ubicación', ubicacion.value?.nombre ?? a.ubicacionId],
+    ['Sucursal / ubicación', ubicacionNombre.value || a.ubicacionId],
     ['Alcance', `${TIPO_AUDITORIA_LABEL[a.tipo]}${a.alcance ? ` — ${a.alcance}` : ''}`],
     ['Fecha de inicio', fecha(a.fechaInicio)],
   ]
@@ -193,7 +193,7 @@ const firmas = computed(() => {
   const a = auditoria.value
   return [
     { rol: 'Auditor', detalle: a?.auditorNombre ?? a?.realizadaPor ?? 'Nombre y firma' },
-    { rol: 'Gerente de la sucursal', detalle: ubicacion.value?.nombre ?? 'Nombre y firma' },
+    { rol: 'Gerente de la sucursal', detalle: ubicacionNombre.value || 'Nombre y firma' },
     { rol: `Verifica ${area.value}`, detalle: a?.verificadaPor ?? 'Nombre y firma' },
   ]
 })

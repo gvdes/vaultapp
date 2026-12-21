@@ -2,7 +2,7 @@ import { supabase } from '../supabase'
 import { user } from '../auth'
 import { bump } from '../reactive'
 import { registrarBitacora, cambios } from '../bitacora'
-import { getFamilia, getUbicacion, listUbicaciones, loadComunesCache, isComunesCacheReady } from '../inventario/comunes'
+import { getFamilia, getUbicacion, listSitios, loadComunesCache, isComunesCacheReady } from '../inventario/comunes'
 import { listEquipos } from '../inventario/sistemas'
 import { listMateriales } from '../inventario/mantenimiento'
 import {
@@ -401,7 +401,8 @@ export async function cargarFormularioPublico() {
     directorio: await directorioPublico(),
     categorias: listCategorias(),
     catalogo: listCatalogo().map((p) => ({ id: p.id, categoriaId: p.categoriaId, producto: p.producto, unidad: p.unidad, activo: p.activo })),
-    ubicaciones: listUbicaciones().map((u) => ({ id: u.id, nombre: u.nombre, tipo: u.tipo })),
+    // Las requisiciones se piden por sitio (sucursal/CEDIS/oficina); el árbol interno (pisos, bodegas…) es del inventario.
+    ubicaciones: listSitios().map((u) => ({ id: u.id, nombre: u.nombre, tipo: u.tipo })),
   }
 }
 

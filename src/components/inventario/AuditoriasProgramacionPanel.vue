@@ -32,7 +32,7 @@
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="truncate font-bold text-text">{{ getUbicacion(p.ubicacionId)?.nombre ?? p.ubicacionId }}</p>
+            <p class="truncate font-bold text-text">{{ nombreUbicacion(p.ubicacionId, p.ubicacionId) }}</p>
             <p class="text-[12px] text-text-muted">
               <template v-if="p.nunca">Nunca auditada</template>
               <template v-else>Última auditoría: {{ fecha(p.ultimoCierre) }}<template v-if="p.exactitudUltima !== null"> · exactitud {{ p.exactitudUltima }}%</template></template>
@@ -83,7 +83,7 @@
 <script setup>
 import { computed } from 'vue'
 import StatusPill from 'components/StatusPill.vue'
-import { getUbicacion } from 'src/lib/inventario/comunes'
+import { nombreUbicacion } from 'src/lib/inventario/comunes'
 import { ESTADO_AUDITORIA_LABEL, FRECUENCIA_AUDITORIA_DIAS, programacionAuditorias } from 'src/lib/inventario/auditorias'
 
 /** `tipos`: alcance por rol (Soporte = solo sistemas, Mantenimiento = solo mantenimiento); sin valor = todas. */

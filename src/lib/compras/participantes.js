@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 import { registrarBitacora, cambios } from '../bitacora'
 import { loadComunesCache, isComunesCacheReady, getUbicacion } from '../inventario/comunes'
+import { mensajeCandadoBaja } from '../inventario/bajaPersonalCore'
 import { crearTabla, modoLocal, nuevoId, ahora, errorDe, normalizar, usuarioActual } from './store'
 
 /**
@@ -48,7 +49,8 @@ const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 function validar(input, idActual) {
   if (!input.nombre.trim()) throw new Error('El nombre es obligatorio.')
   if (!CORREO_RE.test(input.correo.trim())) throw new Error('El correo no es válido.')
-  if (input.roles.length === 0) throw new Error('Asigna al menos un rol.')
+  // Una persona SIN roles de proceso es un colaborador (solo responsable de equipos); el permiso de crearlo lo decide el rol de quien captura (access.js).
+  if (!Array.isArray(input.roles)) throw new Error('Los roles no son válidos.')
   const dup = tabla.raw().find((p) => p.id !== idActual && p.correo.toLowerCase() === input.correo.trim().toLowerCase())
   if (dup) throw new Error(`Ya existe un participante con ese correo (${dup.nombre}).`)
 }
@@ -101,6 +103,11 @@ export async function setParticipanteActivo(id, activo, motivo) {
   const prev = tabla.raw().find((p) => p.id === id)
   if (!prev) throw new Error('Participante no encontrado.')
   if (!activo && !motivo?.trim()) throw new Error('Indica el motivo de la desactivación.')
+  // Candado de la baja de personal (el servidor lo repite): con equipos a su nombre sin devolución ni cargo no se da de baja.
+  if (!activo && prev.activo) {
+    const candado = mensajeCandadoBaja(prev)
+    if (candado) throw new Error(candado)
+  }
   const patch = activo
     ? { activo: true, motivoBaja: '', bajaPor: '' }
     : { activo: false, motivoBaja: motivo.trim(), bajaPor: usuarioActual(), bajaAt: ahora() }

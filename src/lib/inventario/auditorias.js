@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from '../supabase'
 import { leerTodo } from '../supabaseTodo'
 import { appUrl } from '../qr'
 import { registrarBitacora } from '../bitacora'
-import { getFamilia, listUbicaciones } from './comunes'
+import { enUbicacion, getFamilia, listUbicaciones } from './comunes'
 import { listEquipos } from './sistemas'
 import { listMateriales } from './mantenimiento'
 
@@ -356,15 +356,15 @@ export async function iniciarAuditoria(
 
   if (tipo === 'sistemas' || tipo === 'ambos') {
     listEquipos()
-      .filter((e) => e.ubicacionId === ubicacionId && e.estado !== 'baja' && getFamilia(e.familiaId)?.tipo === 'sistemas')
+      .filter((e) => enUbicacion(e.ubicacionId, ubicacionId) && e.estado !== 'baja' && getFamilia(e.familiaId)?.tipo === 'sistemas')
       .forEach((e) => items.push({ id: nextId(), auditoriaId: auditoria.id, tipo: 'equipo', equipoId: e.id, createdAt: now }))
   }
   if (tipo === 'mantenimiento' || tipo === 'ambos') {
     listEquipos()
-      .filter((e) => e.ubicacionId === ubicacionId && e.estado !== 'baja' && getFamilia(e.familiaId)?.tipo === 'mantenimiento')
+      .filter((e) => enUbicacion(e.ubicacionId, ubicacionId) && e.estado !== 'baja' && getFamilia(e.familiaId)?.tipo === 'mantenimiento')
       .forEach((e) => items.push({ id: nextId(), auditoriaId: auditoria.id, tipo: 'equipo', equipoId: e.id, createdAt: now }))
     listMateriales()
-      .filter((m) => m.ubicacionId === ubicacionId && m.cantidadActual > 0)
+      .filter((m) => enUbicacion(m.ubicacionId, ubicacionId) && m.cantidadActual > 0)
       .forEach((m) =>
         items.push({ id: nextId(), auditoriaId: auditoria.id, tipo: 'material', materialId: m.id, cantidadEsperada: m.cantidadActual, createdAt: now }),
       )
@@ -704,7 +704,8 @@ export function programacionAuditorias(tipos) {
   const res = []
   ubicaciones.forEach((ubicacionId) => {
     if (!activas.has(ubicacionId)) return
-    const propias = auditoriasDe.filter((a) => a.ubicacionId === ubicacionId)
+    // Una auditoría de un nodo cubre todo lo que está dentro de él: cuentan las del propio nodo y las de sus ascendientes.
+    const propias = auditoriasDe.filter((a) => enUbicacion(ubicacionId, a.ubicacionId))
     const cerradas = propias
       .filter((a) => a.estado === 'completada')
       .sort((a, b) => (b.fechaCierre ?? b.fechaInicio) - (a.fechaCierre ?? a.fechaInicio))

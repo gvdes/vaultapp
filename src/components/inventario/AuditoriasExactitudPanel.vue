@@ -20,11 +20,11 @@
       <div v-for="s in sucursales" :key="s.ubicacionId" class="rounded-xl border border-border bg-surface p-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
-            <p class="truncate font-bold text-text">{{ getUbicacion(s.ubicacionId)?.nombre ?? s.ubicacionId }}</p>
+            <p class="truncate font-bold text-text">{{ nombreUbicacion(s.ubicacionId, s.ubicacionId) }}</p>
             <p class="text-[12px] text-text-muted">{{ s.puntos.length }} auditoría(s) cerrada(s)</p>
           </div>
           <div class="flex items-center gap-3">
-            <svg v-if="s.puntos.length > 0" viewBox="0 0 120 36" class="h-9 w-28" role="img" :aria-label="`Tendencia de exactitud de ${getUbicacion(s.ubicacionId)?.nombre}`">
+            <svg v-if="s.puntos.length > 0" viewBox="0 0 120 36" class="h-9 w-28" role="img" :aria-label="`Tendencia de exactitud de ${nombreUbicacion(s.ubicacionId, s.ubicacionId)}`">
               <line x1="0" :y1="s.yMeta" x2="120" :y2="s.yMeta" stroke="currentColor" stroke-dasharray="3 3" class="text-border" stroke-width="1" />
               <polyline :points="s.linea" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" :class="s.cumple ? 'text-vz-success' : 'text-vz-danger'" />
               <circle v-for="(pt, i) in s.coords" :key="i" :cx="pt[0]" :cy="pt[1]" r="2.5" fill="currentColor" :class="s.cumple ? 'text-vz-success' : 'text-vz-danger'" />
@@ -57,7 +57,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { getUbicacion } from 'src/lib/inventario/comunes'
+import { nombreUbicacion } from 'src/lib/inventario/comunes'
 import {
   exactitudPeriodo,
   FRECUENCIA_AUDITORIA_DIAS,

@@ -9,6 +9,16 @@ import { track } from '../reactive'
 import { supabase, isSupabaseConfigured } from '../supabase'
 import { user } from '../auth'
 import { canReadTabla } from '../access'
+import { comprasActivo } from '../modulos'
+
+/**
+ * Tablas del PROCESO de Compras (las que el servidor deja de servir con el módulo apagado: 503 `modulo_inactivo`). Con el módulo apagado la caché
+ * de estas tablas queda vacía y NO se piden a la API. Siguen cargándose cmp_participantes (Directorio), cmp_config y cmp_notificaciones.
+ */
+export const TABLAS_PROCESO_COMPRAS = [
+  'cmp_requisiciones', 'cmp_partidas', 'cmp_historial', 'cmp_cotizaciones', 'cmp_cotizacion_items', 'cmp_aprobaciones', 'cmp_tokens',
+  'cmp_dinero', 'cmp_compras', 'cmp_recepciones', 'cmp_proveedores', 'cmp_categorias', 'cmp_catalogo',
+]
 
 export function modoLocal() {
   return !(isSupabaseConfigured && supabase)
@@ -130,6 +140,12 @@ export class TablaCache {
   }
 
   async load() {
+    // Módulo de Compras apagado: las tablas del proceso quedan vacías y no se piden (evita 503 ruidosos).
+    if (!comprasActivo() && TABLAS_PROCESO_COMPRAS.includes(this.def.tabla)) {
+      this.cache = []
+      this.ready = true
+      return
+    }
     if (modoLocal()) {
       this.cache = this.readLocal()
       this.ready = true

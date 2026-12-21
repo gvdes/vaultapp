@@ -58,7 +58,7 @@
           </p>
           <p v-if="r.autorizadoPor" class="text-text-muted">Autorizó: {{ r.autorizadoPor }}</p>
           <p class="text-text-muted">
-            {{ getUbicacion(r.ubicacionId)?.nombre ?? 'Sin ubicación' }}<template v-if="r.estadoEquipo"> · Estado: {{ ESTADO_LABEL[r.estadoEquipo] ?? r.estadoEquipo }}</template>
+            {{ nombreUbicacion(r.ubicacionId, 'Sin ubicación') }}<template v-if="r.estadoEquipo"> · Estado: {{ ESTADO_LABEL[r.estadoEquipo] ?? r.estadoEquipo }}</template>
           </p>
           <div class="mt-1.5 flex flex-wrap items-center gap-2">
             <button
@@ -99,7 +99,7 @@ import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import ResponsivaModal from './ResponsivaModal.vue'
 import { getEquipo, updateEquipo } from 'src/lib/inventario/sistemas'
-import { getFamilia, getUbicacion } from 'src/lib/inventario/comunes'
+import { getFamilia, nombreUbicacion } from 'src/lib/inventario/comunes'
 import { actualizarResponsiva, getResponsivaActual, listResponsivas } from 'src/lib/inventario/responsivas'
 // import { uploadResponsiva } from 'src/lib/inventario/storage'
 import { uploadResponsiva, abrirDocumentoPrivado } from 'src/lib/inventario/storage'

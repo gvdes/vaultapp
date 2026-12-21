@@ -5,12 +5,7 @@
       existencia. Después se cuenta en sitio —tú mismo o un auditor asignado, por liga y sin usuario— y tú verificas el resultado aquí.
     </p>
     <div class="flex flex-col gap-3">
-      <AppField label="Sucursal / ubicación a auditar">
-        <select v-model="ubicacionId" :class="selectClass">
-          <option value="">— Selecciona —</option>
-          <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-        </select>
-      </AppField>
+      <UbicacionSelect v-model="ubicacionId" label="Sucursal / ubicación a auditar (incluye lo que esté dentro de ella)" />
       <AppField label="Qué auditar">
         <select v-model="tipo" :class="selectClass">
           <option v-if="puede('ambos')" value="ambos">Sistemas y Mantenimiento</option>
@@ -73,7 +68,7 @@ import { useAuth } from 'src/lib/auth'
 import { canRunAudit } from 'src/lib/access'
 import { useToast } from 'src/composables/useToast'
 import { useConfirm } from 'src/composables/useConfirm'
-import { listUbicaciones } from 'src/lib/inventario/comunes'
+import UbicacionSelect from './UbicacionSelect.vue'
 import {
   iniciarAuditoria,
   listAuditorias,
@@ -93,7 +88,6 @@ const AYUDA_MODALIDAD = {
 const { user } = useAuth()
 const toast = useToast()
 const confirm = useConfirm()
-const ubicaciones = computed(() => listUbicaciones())
 const ubicacionId = ref(props.ubicacionInicial ?? '')
 // Solo se ofrecen los tipos que el rol puede correr: capturista → sistemas, mantenimiento → mantenimiento, admin → todos.
 const puede = (t) => (user.value ? canRunAudit(user.value.role, t) : false)

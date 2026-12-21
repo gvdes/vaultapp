@@ -1,10 +1,11 @@
 import { track } from '../reactive'
 import { parseLocalDate } from '../dateUtils'
-import { getFamilia, getUbicacion, listUbicaciones } from './comunes'
+import { enUbicacion, getFamilia, getUbicacion, listUbicaciones, nombreUbicacion as rutaDeUbicacion } from './comunes'
 import { listEquipos, listMovimientos } from './sistemas'
 import { getMaterial, listConsumos, listMateriales, materialesBajoMinimo } from './mantenimiento'
 import { getResponsivaActual } from './responsivas'
 import { listCargosPerdida } from './cargosPerdida'
+import { alertaBajaAdeudo } from './bajasAdeudo'
 import { listAuditorias, listItems } from './auditorias'
 import {
   ESTADOS,
@@ -180,7 +181,7 @@ export function textoHorasHabiles(h) {
  *   'perdidas_repetidas' | 'serie_pendiente' | 'salida_sin_solicitante' | 'equipo_danado' |
  *   'auditoria_vencida' | 'requisicion_estancada' | 'autorizacion_lenta' | 'urgente_abierta' |
  *   'compra_sin_comprobar' | 'compra_sobre_autorizado' | 'sin_cotizaciones_requeridas' |
- *   'cotizacion_no_mas_barata' | 'separacion_funciones' | 'intentos_borrado'} ReglaAlerta
+ *   'cotizacion_no_mas_barata' | 'separacion_funciones' | 'intentos_borrado' | 'baja_adeudo'} ReglaAlerta
  */
 
 /**
@@ -206,6 +207,7 @@ export function textoHorasHabiles(h) {
 /**
  * @typedef {object} OpcionesAlertasControl
  * @property {boolean} [incluirCompras] - Incluye las reglas de Compras Indirectas (requisiciones, dinero, cotizaciones). Por defecto NO: solo para roles con acceso a Compras.
+ * @property {boolean} [incluirAdeudos] - Incluye «Baja con adeudo sin resolver» (cargos por equipos no devueltos sin resolver después de N días; solo Dirección y Talento).
  * @property {FamiliaTipo} [dominio] - Limita las reglas de inventario a un dominio (alcance por rol: Soporte = sistemas, Mantenimiento = mantenimiento). Sin valor = ambos.
  */
 
@@ -235,7 +237,7 @@ function nombreEquipo(e) {
 }
 
 function nombreUbicacion(id) {
-  return getUbicacion(id)?.nombre ?? 'sin ubicación'
+  return getUbicacion(id) ? rutaDeUbicacion(id) : 'sin ubicación'
 }
 
 /** Marca de tiempo de una fecha YYYY-MM-DD (hora local); NaN si no es válida. */
@@ -293,7 +295,8 @@ function ubicacionesConInventario(dominio) {
 function ultimaAuditoriaCompletada(ubicacionId, auditorias) {
   let ult
   auditorias.forEach((a) => {
-    if (a.ubicacionId !== ubicacionId || a.estado !== 'completada') return
+    // Una auditoría de un nodo cubre lo que está dentro de él (el propio nodo y sus descendientes).
+    if (!enUbicacion(ubicacionId, a.ubicacionId) || a.estado !== 'completada') return
     const t = a.fechaCierre ?? a.fechaInicio
     if (ult === undefined || t > ult) ult = t
   })
@@ -346,7 +349,7 @@ export function infoRequisicion(req) {
 
 /** Con sucursal elegida: la requisición cuenta si la incluye (o si no trae sucursales). */
 export function reqEnUbicacion(req, ubicacionId) {
-  return !ubicacionId || req.ubicaciones.length === 0 || req.ubicaciones.includes(ubicacionId)
+  return !ubicacionId || req.ubicaciones.length === 0 || req.ubicaciones.some((u) => enUbicacion(u, ubicacionId) || enUbicacion(ubicacionId, u))
 }
 
 /** Dinero entregado (fondeada) o gastado (comprada/entregada) que aún no se comprueba, y desde cuándo corre el reloj. */
@@ -581,7 +584,8 @@ export function getAlertasControl(ubicacionId, opciones) {
   track()
   const now = Date.now()
   const hoy0 = inicioDeHoy(now)
-  const enUbi = (id) => !ubicacionId || id === ubicacionId
+  // Filtrar por un nodo incluye a sus descendientes.
+  const enUbi = (id) => !ubicacionId || enUbicacion(id, ubicacionId)
   const dominio = opciones?.dominio
   const enDom = (familiaId) => !dominio || getFamilia(familiaId)?.tipo === dominio
   const alertas = []
@@ -781,7 +785,7 @@ export function getAlertasControl(ubicacionId, opciones) {
       if (!nombre) return
       if (ubicacionId || dominio) {
         const eq = listEquipos().find((e) => e.id === c.equipoId)
-        if (ubicacionId && eq?.ubicacionId !== ubicacionId) return
+        if (ubicacionId && !enUbicacion(eq?.ubicacionId, ubicacionId)) return
         if (dominio && !(eq && enDom(eq.familiaId))) return
       }
       const clave = nombre.toLowerCase()
@@ -895,6 +899,12 @@ export function getAlertasControl(ubicacionId, opciones) {
   if (!ubicacionId) {
     const intentos = alertaIntentosBorrado(now)
     if (intentos) push(intentos)
+  }
+
+  // 13) Baja con adeudo sin resolver (Fase 1: equipos no devueltos al causar baja; solo Dirección y Talento, global)
+  if (opciones?.incluirAdeudos && !ubicacionId) {
+    const adeudo = alertaBajaAdeudo(now)
+    if (adeudo) push(adeudo)
   }
 
   return alertas.sort((a, b) => ORDEN_SEVERIDAD[a.severidad] - ORDEN_SEVERIDAD[b.severidad] || (b.valor ?? 0) - (a.valor ?? 0))

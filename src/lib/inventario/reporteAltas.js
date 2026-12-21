@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { toLocalDateString } from '../dateUtils'
-import { getFamilia, getUbicacion } from './comunes'
+import { getFamilia, nombreUbicacion } from './comunes'
 import { listEquipos, listMovimientos } from './sistemas'
 import { getMaterial, listEntradas } from './mantenimiento'
 
@@ -68,7 +68,7 @@ export function reporteAltas(filtro = {}) {
       cantidad: 1,
       costoUnitario: e.costoTotal,
       costoTotal: e.costoTotal,
-      ubicacion: getUbicacion(e.ubicacionId)?.nombre ?? '',
+      ubicacion: nombreUbicacion(e.ubicacionId, ''),
       registradoPor: alta?.registradoPor ?? '',
     })
   }
@@ -90,7 +90,7 @@ export function reporteAltas(filtro = {}) {
       cantidad: en.cantidad,
       costoUnitario: unit,
       costoTotal: unit * en.cantidad,
-      ubicacion: getUbicacion(mat?.ubicacionId)?.nombre ?? '',
+      ubicacion: nombreUbicacion(mat?.ubicacionId, ''),
       registradoPor: en.quienRecibio ?? '',
     })
   }

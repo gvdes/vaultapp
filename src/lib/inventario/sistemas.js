@@ -16,7 +16,8 @@ import { registrarBitacora, cambios } from '../bitacora'
  * @property {string} [fotoUrl]
  * @property {string} [ubicacionId]
  * @property {string} [areaDepartamento]
- * @property {string} [usuarioAsignado]
+ * @property {string} [usuarioAsignado] - Nombre mostrado de quien lo tiene (foto del nombre al asignar). Con `responsableId` se sincroniza con el Directorio.
+ * @property {string} [responsableId] - Persona del Directorio (cmp_participantes.id) responsable del equipo (responsable_id). Vacío en registros antiguos con solo texto.
  * @property {string} [puesto]
  * @property {string} [fechaAsignacion]
  * @property {string} [proveedor]
@@ -78,6 +79,7 @@ function fromRow(r) {
     ubicacionId: r.ubicacion_id ?? undefined,
     areaDepartamento: r.area_departamento ?? undefined,
     usuarioAsignado: r.usuario_asignado ?? undefined,
+    responsableId: r.responsable_id ?? undefined,
     puesto: r.puesto ?? undefined,
     fechaAsignacion: r.fecha_asignacion ?? undefined,
     proveedor: r.proveedor ?? undefined,
@@ -106,6 +108,7 @@ function toRow(e) {
   if (e.ubicacionId !== undefined) row.ubicacion_id = e.ubicacionId || null
   if (e.areaDepartamento !== undefined) row.area_departamento = e.areaDepartamento || null
   if (e.usuarioAsignado !== undefined) row.usuario_asignado = e.usuarioAsignado || null
+  if (e.responsableId !== undefined) row.responsable_id = e.responsableId || null
   if (e.puesto !== undefined) row.puesto = e.puesto || null
   if (e.fechaAsignacion !== undefined) row.fecha_asignacion = e.fechaAsignacion || null
   if (e.proveedor !== undefined) row.proveedor = e.proveedor || null
@@ -268,6 +271,7 @@ export async function updateEquipo(
   id,
   patch,
   registradoPor,
+  opts,
 ) {
   const prev = equiposCache.find((e) => e.id === id)
   if (!prev) throw new Error('Equipo no encontrado')
@@ -313,6 +317,7 @@ export async function updateEquipo(
       usuarioNuevo: next.usuarioAsignado,
       estadoAnterior: prev.estado,
       estadoNuevo: next.estado,
+      motivo: opts?.motivo, // p. ej. «No devuelto al causar baja el responsable» (baja de personal)
       registradoPor,
     })
   }

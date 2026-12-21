@@ -4,12 +4,7 @@
       <AppField label="Qué se revisa">
         <input v-model="nombre" placeholder="p. ej. Revisión de aire acondicionado" :class="inputClass" />
       </AppField>
-      <AppField label="Sucursal / área">
-        <select v-model="ubicacionId" :class="selectClass">
-          <option value="">— Selecciona —</option>
-          <option v-for="u in ubicaciones" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-        </select>
-      </AppField>
+      <UbicacionSelect v-model="ubicacionId" label="Sucursal / área" />
       <AppField label="Frecuencia (meses)">
         <input v-model="frecuenciaMeses" type="number" min="1" :class="inputClass" />
       </AppField>
@@ -80,7 +75,7 @@ import { computed, ref } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass } from 'components/formClasses'
-import { listUbicaciones } from 'src/lib/inventario/comunes'
+import UbicacionSelect from './UbicacionSelect.vue'
 import {
   listMantenimientosProgramados,
   addMantenimientoProgramado,
@@ -113,7 +108,6 @@ const responsable = ref('')
 const saving = ref(false)
 const expandido = ref(null)
 
-const ubicaciones = computed(() => listUbicaciones())
 const programados = computed(() => listMantenimientosProgramados())
 const desactivados = computed(() => listMantenimientosProgramados(false).filter((p) => !p.activo))
 

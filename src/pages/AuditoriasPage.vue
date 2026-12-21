@@ -37,10 +37,7 @@
             <option value="">Todos los estados</option>
             <option v-for="(label, k) in ESTADO_AUDITORIA_LABEL" :key="k" :value="k">{{ label }}</option>
           </select>
-          <select v-model="fSucursal" :class="selectClass" aria-label="Filtrar por sucursal">
-            <option value="">Todas las sucursales</option>
-            <option v-for="u in sucursalesConAuditoria" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-          </select>
+          <UbicacionSelect v-model="fSucursal" todas="Todas las sucursales" titulo="Filtrar por ubicación" compacto />
           <select v-model="fTipo" :class="selectClass" aria-label="Filtrar por tipo">
             <option value="">Todos los tipos</option>
             <option v-for="k in tiposVisibles" :key="k" :value="k">{{ TIPO_AUDITORIA_LABEL[k] }}</option>
@@ -67,7 +64,7 @@
             @click="auditoriaId = a.id"
           >
             <div class="min-w-0">
-              <p class="truncate font-bold text-text">{{ getUbicacion(a.ubicacionId)?.nombre ?? a.ubicacionId }}</p>
+              <p class="truncate font-bold text-text">{{ nombreUbicacion(a.ubicacionId, a.ubicacionId) }}</p>
               <p class="text-[12px] text-text-muted">
                 {{ TIPO_AUDITORIA_LABEL[a.tipo] }} · {{ listItems(a.id).length }} artículo(s) · {{ new Date(a.fechaInicio).toLocaleDateString('es-MX') }}
                 <template v-if="a.auditorNombre"> · {{ a.auditorNombre }}</template>
@@ -116,7 +113,8 @@ import CompartirAuditoriaModal from 'components/inventario/CompartirAuditoriaMod
 import AuditoriaDetalle from 'components/inventario/AuditoriaDetalle.vue'
 import AuditoriasProgramacionPanel from 'components/inventario/AuditoriasProgramacionPanel.vue'
 import AuditoriasExactitudPanel from 'components/inventario/AuditoriasExactitudPanel.vue'
-import { getUbicacion, listUbicaciones } from 'src/lib/inventario/comunes'
+import { enUbicacion, nombreUbicacion } from 'src/lib/inventario/comunes'
+import UbicacionSelect from 'components/inventario/UbicacionSelect.vue'
 import {
   discrepanciasAuditoria,
   ESTADO_AUDITORIA_LABEL,
@@ -158,17 +156,13 @@ const tiposAlcance = computed(() => (user.value?.role === 'admin' ? undefined : 
 const auditorias = computed(() => listAuditorias().filter((a) => tiposVisibles.value.includes(a.tipo)))
 const auditoriaExiste = computed(() => (auditoriaId.value ? Boolean(getAuditoria(auditoriaId.value)) : false))
 
-const sucursalesConAuditoria = computed(() => {
-  const ids = new Set(auditorias.value.map((a) => a.ubicacionId))
-  return listUbicaciones().filter((u) => ids.has(u.id))
-})
 const auditores = computed(() => [...new Set(auditorias.value.map((a) => a.auditorNombre).filter((n) => Boolean(n)))].sort((a, b) => a.localeCompare(b, 'es')))
 
 const filtradas = computed(() =>
   auditorias.value.filter(
     (a) =>
       (!fEstado.value || a.estado === fEstado.value) &&
-      (!fSucursal.value || a.ubicacionId === fSucursal.value) &&
+      (!fSucursal.value || enUbicacion(a.ubicacionId, fSucursal.value)) &&
       (!fTipo.value || a.tipo === fTipo.value) &&
       (!fAuditor.value || (fAuditor.value === '__interna' ? !a.auditorNombre : a.auditorNombre === fAuditor.value)),
   ),
