@@ -83,7 +83,7 @@ Las familias (Herramienta, Equipo, Refacción, Material, Consumible) se dividen 
 ## 2.2 Material por sucursal
 * **"− Asignar / salida" → Trasladar a sucursal** (lo hace la Gerencia de Mantenimiento): el material sale del stock maestro y pasa a ser inventario de esa sucursal (cuenta en su valor, en el mapa y en su auditoría). **Consumo / uso** lo descuenta del inventario.
 
-## 2.3 Ubicaciones: el árbol de lugares (Uriel, Gerencia y Dirección)
+## 2.3 Ubicaciones: el árbol de lugares (Talento, Uriel, Gerencia y Dirección)
 Menú **Ubicaciones**. En lugar de escribir la sucursal y el área cada vez, los lugares se dan de alta **una sola vez** en un árbol y después se eligen de una lista.
 1. **Primer nivel (sitio):** *sucursal*, *CEDIS* u *oficina*. Se crean con **+ Nueva sucursal o sitio** (no hace falta pedirlo a Desarrollo de TI).
    * **Ubicación en el mapa:** pega el enlace largo de Google Maps (o las coordenadas), o haz clic en el mapa y arrastra el punto. Los enlaces cortos `maps.app.goo.gl` no sirven: ábrelos y copia la dirección completa. La calle y el número van en **Dirección y notas**. Las sucursales sin punto salen marcadas **«Sin punto en el mapa»**: se corrige con **Editar**.

@@ -320,11 +320,11 @@ export function canViewCargosPerdida(role) {
 }
 
 /**
- * Árbol de ubicaciones (inv_ubicaciones): lo administran (alta de hijos, edición, mover, baja y reactivación con motivo) Dirección y los dos custodios
- * del inventario (Soporte y Mantenimiento). El servidor aplica la misma regla (UbicacionesGuard). Los demás perfiles de inventario solo lo consultan en los selectores.
+ * Árbol de ubicaciones (inv_ubicaciones): lo administran (alta de hijos, edición, mover, baja y reactivación con motivo) Dirección, los dos custodios
+ * del inventario (Soporte y Mantenimiento) y Talento (abre y cierra sucursales). El servidor aplica la misma regla. Los demás perfiles solo lo consultan en los selectores.
  */
 export function canManageUbicaciones(role) {
-  return role === 'admin' || role === 'capturista' || role === 'mantenimiento'
+  return role === 'admin' || role === 'capturista' || role === 'mantenimiento' || role === 'talento'
 }
 
 /** Mapa/ficha de sucursales y valor de inventario por sucursal: Dirección y los dos operadores (cada uno solo su dominio). */

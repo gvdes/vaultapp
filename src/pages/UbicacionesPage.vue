@@ -2,7 +2,7 @@
   <div class="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 sm:px-6">
     <div v-if="!permitido" class="m-auto max-w-sm rounded-2xl border border-border bg-surface p-8 text-center shadow-lg">
       <h1 class="text-[16px] font-extrabold text-text">Sin acceso</h1>
-      <p class="mt-2 text-[13px] text-text-muted">El árbol de ubicaciones lo administran Dirección, Soporte y Mantenimiento.</p>
+      <p class="mt-2 text-[13px] text-text-muted">El árbol de ubicaciones lo administran Dirección, Talento, Soporte y Mantenimiento.</p>
     </div>
 
     <template v-else>

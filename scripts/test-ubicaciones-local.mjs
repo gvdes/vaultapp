@@ -305,8 +305,8 @@ try {
 
   // ================================================================================================================ 4. Permisos
   seccion('Permisos: quién administra el árbol y ve la sección «Ubicaciones»')
-  for (const r of ['admin', 'capturista', 'mantenimiento']) ok(access.canManageUbicaciones(r) && access.canViewSeccion(r, 'ubicaciones'), `${r} administra y ve Ubicaciones`)
-  for (const r of ['adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar', 'talento', 'solicitante']) ok(!access.canManageUbicaciones(r) && !access.canViewSeccion(r, 'ubicaciones'), `${r} no administra ni ve Ubicaciones`)
+  for (const r of ['admin', 'capturista', 'mantenimiento', 'talento']) ok(access.canManageUbicaciones(r) && access.canViewSeccion(r, 'ubicaciones'), `${r} administra y ve Ubicaciones`)
+  for (const r of ['adquisiciones', 'finanzas', 'tesoreria', 'cuentas_por_pagar', 'solicitante']) ok(!access.canManageUbicaciones(r) && !access.canViewSeccion(r, 'ubicaciones'), `${r} no administra ni ve Ubicaciones`)
 
   // ================================================================================================================ 5. Datos de demostración
   seccion('Datos de demostración: árbol coherente, equipos en nodos hijos, personas del Directorio y legado para el panel de vinculación')
