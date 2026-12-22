@@ -17,6 +17,7 @@
           <option v-for="f in familias" :key="f.id" :value="f.id">{{ f.nombre }}</option>
         </select>
       </AppField>
+      <TipoArticuloInput v-if="tipoContexto === 'mantenimiento'" v-model="tipoArticulo" :familia-id="familia" />
       <AppField label="Estado">
         <select v-model="estado" :class="selectClass">
           <option v-for="s in ESTADOS" :key="s.value" :value="s.value">{{ s.label }}</option>
@@ -136,10 +137,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import UbicacionSelect from './UbicacionSelect.vue'
+import TipoArticuloInput from './TipoArticuloInput.vue'
+import { normalizarTipo, sugerirTipo } from 'src/lib/inventario/tiposArticulo'
 import ResponsableSelect from './ResponsableSelect.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
 import { listFamilias, getFamilia, UBICACION_STOCK_MAESTRO, UMBRAL_CONTROL_INDIVIDUAL } from 'src/lib/inventario/comunes'
@@ -181,6 +184,16 @@ const eq = props.equipo
 const soloAsignar = computed(() => props.modo === 'asignar' && !!props.equipo)
 const familia = ref(eq?.familiaId ?? props.familiaId)
 const modelo = ref(eq?.modelo ?? '')
+const tipoArticulo = ref(eq?.tipoArticulo ?? '')
+// En un alta el tipo se propone según el modelo/nombre, mientras no se haya escrito otro a mano.
+watch(modelo, (nuevo, viejo) => {
+  if (!eq && (!tipoArticulo.value || tipoArticulo.value === sugerirTipo(viejo))) tipoArticulo.value = sugerirTipo(nuevo)
+})
+// El tipo solo viaja si cambió: así una ficha sin tipo se guarda igual que antes (y Sistemas no lo usa).
+const cambioDeTipo = () => {
+  const t = normalizarTipo(tipoArticulo.value)
+  return t === (eq?.tipoArticulo ?? '') ? {} : { tipoArticulo: t }
+}
 const marca = ref(eq?.marca ?? '')
 const numeroSerie = ref(eq?.numeroSerie ?? '')
 const fotoUrl = ref(eq?.fotoUrl ?? '')
@@ -336,6 +349,7 @@ async function handleSubmit() {
     const camposComunes = {
       familiaId: familia.value,
       modelo: modelo.value || undefined,
+      ...cambioDeTipo(),
       marca: marca.value || undefined,
       fotoUrl: fotoUrl.value || undefined,
       proveedor: proveedor.value || undefined,
@@ -370,6 +384,7 @@ async function handleSubmit() {
           fechaAsignacion: usuarioAsignado.value ? (eq.fechaAsignacion ?? todayLocalDateString()) : '',
           responsivaUrl: responsivaEquipo,
           notas: notas.value,
+          ...cambioDeTipo(),
         },
         props.registradoPor,
       )
@@ -425,6 +440,7 @@ async function handleSubmit() {
               responsivaUrl: payload.responsivaUrl,
               estado: payload.estado,
               notas: payload.notas,
+              ...cambioDeTipo(),
             }
           : payload
         await updateEquipo(eq.id, patch, props.registradoPor)

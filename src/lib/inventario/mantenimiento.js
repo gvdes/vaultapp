@@ -9,6 +9,7 @@ import { conReintentos, esConflicto } from './lotes'
  * @property {string} id
  * @property {string} familiaId
  * @property {string} nombre
+ * @property {string} [tipoArticulo] - Taladro, Cable… (lib/inventario/tiposArticulo.js). Lo puede poner quien opera Mantenimiento.
  * @property {string} [marca]
  * @property {string} [descripcion] - Detalle: qué es, presentación y para qué se usa (obligatorio en consumibles).
  * @property {string} unidadMedida
@@ -77,6 +78,7 @@ function materialFromRow(r) {
     id: r.id,
     familiaId: r.familia_id,
     nombre: r.nombre,
+    tipoArticulo: r.tipo_articulo ?? undefined,
     marca: r.marca ?? undefined,
     descripcion: r.descripcion ?? undefined,
     unidadMedida: r.unidad_medida,
@@ -97,6 +99,7 @@ function materialToRow(m) {
   const row = {}
   if (m.familiaId !== undefined) row.familia_id = m.familiaId
   if (m.nombre !== undefined) row.nombre = m.nombre
+  if (m.tipoArticulo !== undefined) row.tipo_articulo = m.tipoArticulo || null
   if (m.marca !== undefined) row.marca = m.marca || null
   if (m.descripcion !== undefined) row.descripcion = m.descripcion || null
   if (m.unidadMedida !== undefined) row.unidad_medida = m.unidadMedida
@@ -453,6 +456,7 @@ export async function trasladarMaterial(input) {
     (await addMaterial({
       familiaId: origen.familiaId,
       nombre: origen.nombre,
+      tipoArticulo: origen.tipoArticulo,
       marca: origen.marca,
       descripcion: origen.descripcion,
       unidadMedida: origen.unidadMedida,

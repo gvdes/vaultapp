@@ -14,10 +14,13 @@
       </button>
     </div>
 
+    <FiltroTipos v-if="conTipo" v-model="tipoFiltro" :items="equipos" />
+
     <div class="overflow-x-auto rounded-xl border border-border">
       <table class="w-full min-w-[760px] border-collapse text-[13px]">
         <thead>
           <tr class="border-b border-border bg-bg">
+            <th v-if="conTipo" class="px-3 py-2 text-left font-bold text-text-muted">Tipo</th>
             <th class="px-3 py-2 text-left font-bold text-text-muted">Modelo</th>
             <th class="px-3 py-2 text-left font-bold text-text-muted">N° serie</th>
             <th class="px-3 py-2 text-left font-bold text-text-muted">Ubicación</th>
@@ -30,14 +33,15 @@
         </thead>
         <tbody>
           <tr v-if="equipos.length === 0">
-            <td :colspan="sinDinero ? 6 : 8" class="px-3 py-6 text-center text-text-soft">Sin {{ nombreSingular }}s registrad{{ sufijoPlural }} en esta familia todavía.</td>
+            <td :colspan="(sinDinero ? 6 : 8) + (conTipo ? 1 : 0)" class="px-3 py-6 text-center text-text-soft">Sin {{ nombreSingular }}s registrad{{ sufijoPlural }} en esta familia todavía.</td>
           </tr>
           <tr
-            v-for="e in equipos"
+            v-for="e in visibles"
             :key="e.id"
             :class="`border-b border-border last:border-0 even:bg-bg/40 ${e.id === highlightId ? 'bg-vz-blue/10 ring-1 ring-inset ring-vz-blue/40' : ''}`"
           >
-            <td class="px-3 py-2 font-semibold text-text">{{ e.modelo || '—' }}</td>
+            <td v-if="conTipo" class="px-3 py-2 text-text-muted">{{ tipoDe(e) || '—' }}</td>
+            <td class="px-3 py-2 font-semibold text-text">{{ e.modelo || '—' }}<span v-if="conTipo && e.marca" class="ml-1.5 text-[11px] font-normal text-text-soft">· {{ e.marca }}</span></td>
             <td class="px-3 py-2 text-text-muted">{{ e.numeroSerie || '—' }}</td>
             <td class="px-3 py-2 text-text-muted">{{ nombreUbicacion(e.ubicacionId) }}</td>
             <td class="px-3 py-2 text-text-muted">{{ e.usuarioAsignado || '—' }}</td>
@@ -114,7 +118,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import FiltroTipos from './FiltroTipos.vue'
+import { tipoDe } from 'src/lib/inventario/tiposArticulo'
 import { useAuth } from 'src/lib/auth'
 import { canAssign, canEditCompra, canLoadStock, canViewResponsivas } from 'src/lib/access'
 import { bump } from 'src/lib/reactive'
@@ -181,6 +187,11 @@ const qrEquipo = ref(null)
 const verEtiquetas = ref(false)
 
 const equipos = computed(() => listEquiposPorFamilia(props.familiaId))
+// Solo Mantenimiento usa «Tipo» (Taladro, Escalera…); en Sistemas la familia ya lo dice.
+const conTipo = computed(() => getFamilia(props.familiaId)?.tipo === 'mantenimiento')
+const tipoFiltro = ref(null)
+watch(() => props.familiaId, () => (tipoFiltro.value = null))
+const visibles = computed(() => (tipoFiltro.value === null ? equipos.value : equipos.value.filter((e) => tipoDe(e) === tipoFiltro.value)))
 const movimientos = computed(() => (historialEquipo.value ? listMovimientos(historialEquipo.value.id) : []))
 const articulo = computed(() => (props.femenino ? 'la' : 'el'))
 const articuloNuevo = computed(() => (props.femenino ? 'Nueva' : 'Nuevo'))

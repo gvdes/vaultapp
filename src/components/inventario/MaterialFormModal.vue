@@ -10,8 +10,9 @@
         </select>
       </AppField>
       <AppField label="Nombre">
-        <input v-model="nombre" :class="inputClass" :disabled="catalogoBloqueado" placeholder="p. ej. Taladro Bosch 1/2" />
+        <input v-model="nombre" :class="inputClass" :disabled="catalogoBloqueado" placeholder="p. ej. Cable THW calibre 12" />
       </AppField>
+      <TipoArticuloInput v-model="tipoArticulo" :familia-id="familia" />
       <AppField label="Marca">
         <input v-model="marca" :class="inputClass" :disabled="catalogoBloqueado" placeholder="p. ej. Bosch" />
       </AppField>
@@ -69,7 +70,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import TipoArticuloInput from './TipoArticuloInput.vue'
+import { normalizarTipo, sugerirTipo } from 'src/lib/inventario/tiposArticulo'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
@@ -93,6 +96,16 @@ const proveedorInicial = ref('')
 const facturaInicial = ref('')
 const familia = ref(m?.familiaId ?? props.familiaId)
 const nombre = ref(m?.nombre ?? '')
+const tipoArticulo = ref(m?.tipoArticulo ?? '')
+// En un alta el tipo se propone según el nombre, mientras no se haya escrito otro a mano.
+watch(nombre, (nuevo, viejo) => {
+  if (!m && (!tipoArticulo.value || tipoArticulo.value === sugerirTipo(viejo))) tipoArticulo.value = sugerirTipo(nuevo)
+})
+// El tipo solo viaja si cambió: así una ficha sin tipo se guarda igual que antes.
+const cambioDeTipo = () => {
+  const t = normalizarTipo(tipoArticulo.value)
+  return t === (m?.tipoArticulo ?? '') ? {} : { tipoArticulo: t }
+}
 const marca = ref(m?.marca ?? '')
 const unidadMedida = ref(m?.unidadMedida ?? 'pieza')
 const cantidadActual = ref(m?.cantidadActual?.toString() ?? '0')
@@ -128,7 +141,7 @@ async function handleSubmit() {
   saving.value = true
   try {
     if (props.material && catalogoBloqueado.value) {
-      await updateMaterial(props.material.id, { ubicacionId: ubicacionId.value || undefined, notas: notas.value || undefined, descripcion: descripcion.value.trim() })
+      await updateMaterial(props.material.id, { ubicacionId: ubicacionId.value || undefined, notas: notas.value || undefined, descripcion: descripcion.value.trim(), ...cambioDeTipo() })
       toast('Material actualizado.')
       emit('saved')
       emit('close')
@@ -137,6 +150,7 @@ async function handleSubmit() {
     const payload = {
       familiaId: familia.value,
       nombre: nombre.value.trim(),
+      ...cambioDeTipo(),
       marca: marca.value || undefined,
       descripcion: descripcion.value.trim() || undefined,
       unidadMedida: unidadMedida.value.trim() || 'pieza',

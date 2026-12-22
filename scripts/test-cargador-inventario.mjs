@@ -113,22 +113,46 @@ try {
   seccion('Plantilla descargable (XLSX y CSV) con hoja «Instrucciones» y ejemplos inventados')
   for (const dom of ['sistemas', 'mantenimiento']) {
     const filas = P.plantillaFilas(dom)
-    ok(filas[0].length === 18 && filas.slice(1).every((f) => f.length === 18), `${dom}: encabezado de 18 columnas y ejemplos del mismo ancho`)
+    // Mantenimiento lleva además «Tipo de artículo»
+    const ancho = dom === 'mantenimiento' ? 19 : 18
+    ok(filas[0].length === ancho && filas.slice(1).every((f) => f.length === ancho), `${dom}: encabezado de ${ancho} columnas y ejemplos del mismo ancho`)
     const bytes = P.plantillaXlsxBytes(dom)
     const wb = X.XLSX.read(bytes, { type: 'array', cellDates: true })
     ok(wb.SheetNames[0] === 'Inventario' && wb.SheetNames.includes('Instrucciones'), `${dom}: XLSX con hojas «Inventario» e «Instrucciones»`, wb.SheetNames)
     const tabla = C.tablaDeXlsxCarga(bytes)
-    ok(tabla.length === filas.length && tabla[0][1] === 'Producto', `${dom}: el XLSX se lee de vuelta con las mismas filas`, tabla.length)
+    ok(tabla.length === filas.length && tabla[0][dom === 'mantenimiento' ? 2 : 1] === 'Producto', `${dom}: el XLSX se lee de vuelta con las mismas filas`, tabla.length)
     const csv = P.plantillaCsv(dom)
-    ok(csv.charCodeAt(0) === 0xfeff && /^\uFEFFTipo \/ Familia,Producto,/.test(csv), `${dom}: CSV UTF-8 con BOM`)
+    ok(csv.charCodeAt(0) === 0xfeff && (dom === 'mantenimiento' ? /^\uFEFFTipo \/ Familia,Tipo de artículo,Producto,/ : /^\uFEFFTipo \/ Familia,Producto,/).test(csv), `${dom}: CSV UTF-8 con BOM`)
     const tCsv = C.tablaDeTextoPegado(csv)
     ok(tCsv.length === filas.length, `${dom}: el CSV se lee de vuelta`, tCsv.length)
     const todo = JSON.stringify([filas, P.plantillaInstrucciones(dom)])
     ok(!/@(?!ejemplo\.mx)[a-z0-9.-]+\.[a-z]{2,}/i.test(todo), `${dom}: sin correos reales (ni correos)`)
     const lectura = C.construirCarga(tabla, { dominio: dom })
-    ok(Object.keys(lectura.columnas).length === 18, `${dom}: se detectan las 18 columnas`, Object.keys(lectura.columnas).length)
+    ok(Object.keys(lectura.columnas).length === ancho, `${dom}: se detectan las ${ancho} columnas`, Object.keys(lectura.columnas).length)
     ok(lectura.filas.length === filas.length - 1 && lectura.filas.every((f) => f.estado === 'error' && /ejemplo/i.test(f.mensaje)), `${dom}: las filas de EJEMPLO se rechazan si se suben sin borrar`, lectura.filas.map((f) => f.mensaje))
   }
+  seccion('Tipo de artículo de Mantenimiento (Taladro, Escalera…)')
+  {
+    const tabla = [
+      ['Tipo de artículo', 'Producto', 'Cantidad'],
+      ['', 'Taladro Bosch 1/2', '1'],
+      ['', 'Caladora inalámbrica', '1'],
+      ['', 'Escalera de tijera 6 escalones', '1'],
+      ['', 'Pinzas de corte', '1'],
+      ['', 'Broca para taladro 1/4', '10'],
+      ['', 'Cable THW calibre 12', '100'],
+      ['cortadora de vidrio', 'Herramienta roja', '1'],
+      ['Termofusora', 'Equipo para tubería', '1'],
+    ]
+    const r = C.construirCarga(tabla, { dominio: 'mantenimiento' })
+    const tipos = r.filas.map((f) => f.tipoArticulo)
+    ok(tipos.join('|') === 'Taladro|Caladora|Escalera|Pinzas|Brocas y puntas|Cable eléctrico|Cortadora de vidrio|Termofusora', 'el tipo sale de la columna o se deduce del producto', tipos)
+    const fam = r.filas.map((f) => f.familiaId)
+    ok(fam.slice(0, 6).join('|') === 'fam-herramienta|fam-herramienta|fam-equipo-mtto|fam-herramienta|fam-consumible|fam-material', 'la familia corresponde al tipo (escalera = Equipo, broca ≠ taladro, cable ≠ Sistemas)', fam)
+    const s = C.construirCarga([['Producto'], ['Taladro Bosch']], { dominio: 'sistemas' })
+    ok(s.filas[0].familiaId === 'fam-herramienta', 'en Sistemas la clasificación no cambia (un taladro sigue fuera de su inventario)', s.filas[0].familiaId)
+  }
+
   // la hoja «Instrucciones» nunca se lee como datos, aunque esté primero
   {
     const wb = X.XLSX.utils.book_new()
@@ -469,6 +493,7 @@ try {
     ok(res.proveedoresNuevos === 1 && X.compras && true, 'el proveedor del archivo se crea en el catálogo (Mantenimiento puede)', res.proveedoresNuevos)
     const tal = S.listEquipos().find((e) => e.numeroSerie === 'MT-0001')
     ok(tal && tal.familiaId === 'fam-herramienta' && tal.estado === 'asignado' && tal.responsableId && /Jorge Salas/.test(tal.usuarioAsignado), 'taladro asignado a una persona del Directorio')
+    ok(tal.tipoArticulo === 'Taladro' && cintas.every((m) => m.tipoArticulo === 'Cintas'), 'el tipo queda guardado en la herramienta y en el material', [tal.tipoArticulo, cintas.map((m) => m.tipoArticulo)])
     const entCinta = M.listEntradas().filter((e) => e.materialId === cintas[0].id)
     ok(entCinta.length === 1 && entCinta[0].compraRef && entCinta[0].costoUnitario === 18.5 && entCinta[0].numeroFactura === 'FE-1' && entCinta[0].quienRecibio === 'Claudio (prueba)', 'la entrada guarda costo, proveedor, factura y quién la cargó')
     // Reimportar: no vuelve a sumar existencia

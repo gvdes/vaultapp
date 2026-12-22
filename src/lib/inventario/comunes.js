@@ -277,6 +277,12 @@ export async function guardarUbicacion(nodo, esNuevo) {
       : await supabase.from('inv_ubicaciones').update(aFila(nodo)).eq('id', nodo.id)
     if (error) throw error
   }
+  // Lo capturado en el formulario manda sobre un ajuste anterior del pin guardado en este navegador.
+  const ov = readCoordsOverride()
+  if (ov[nodo.id]) {
+    delete ov[nodo.id]
+    writeCoordsOverride(ov)
+  }
   fijarUbicaciones(esNuevo ? [...ubicacionesCache, nodo] : ubicacionesCache.map((u) => (u.id === nodo.id ? nodo : u)))
   if (!isSupabaseConfigured || !supabase) escribirUbicacionesLocales()
 }

@@ -173,11 +173,13 @@
           </div>
         </div>
 
+        <FiltroTipos v-if="!esSerializada" v-model="tipoFiltro" :items="materialesDeFamilia" />
         <EquiposTable v-if="esSerializada" :familia-id="familiaId" :editor="editor" :sin-dinero="sinDinero" :highlight-id="highlightId" nombre-singular="artículo" @changed="refresh" />
         <div v-else class="overflow-x-auto rounded-xl border border-border">
           <table class="w-full min-w-[820px] border-collapse text-[13px]">
             <thead>
               <tr class="border-b border-border bg-bg">
+                <th class="px-3 py-2 text-left font-bold text-text-muted">Tipo</th>
                 <th class="px-3 py-2 text-left font-bold text-text-muted">Nombre</th>
                 <th class="px-3 py-2 text-left font-bold text-text-muted">Ubicación</th>
                 <th class="px-3 py-2 text-right font-bold text-text-muted">Existencia</th>
@@ -190,13 +192,14 @@
             </thead>
             <tbody>
               <tr v-if="materialesDeFamilia.length === 0">
-                <td :colspan="sinDinero ? 6 : 8" class="px-3 py-6 text-center text-text-soft">Sin materiales registrados en esta clasificación todavía.</td>
+                <td :colspan="sinDinero ? 7 : 9" class="px-3 py-6 text-center text-text-soft">Sin materiales registrados en esta clasificación todavía.</td>
               </tr>
               <tr
-                v-for="m in materialesDeFamilia"
+                v-for="m in materialesVisibles"
                 :key="m.id"
                 :class="`border-b border-border last:border-0 even:bg-bg/40 ${m.id === highlightId ? 'bg-vz-blue/10 ring-1 ring-inset ring-vz-blue/40' : ''}`"
               >
+                <td class="px-3 py-2 text-text-muted">{{ tipoDe(m) || '—' }}</td>
                 <td class="px-3 py-2 text-text">
                   <div class="font-semibold">{{ m.nombre }}<span v-if="m.marca" class="ml-1.5 text-[11px] font-normal text-text-soft">· {{ m.marca }}</span></div>
                   <div v-if="m.descripcion" class="mt-0.5 line-clamp-2 max-w-md text-[11.5px] font-normal text-text-muted">{{ m.descripcion }}</div>
@@ -298,6 +301,8 @@ import SalidaModal from 'components/inventario/SalidaModal.vue'
 import ProveedoresPanel from 'components/inventario/ProveedoresPanel.vue'
 import CalendarioMantenimientoPanel from 'components/inventario/CalendarioMantenimientoPanel.vue'
 import EquiposTable from 'components/inventario/EquiposTable.vue'
+import FiltroTipos from 'components/inventario/FiltroTipos.vue'
+import { tipoDe } from 'src/lib/inventario/tiposArticulo'
 import CargosPerdidaPanel from 'components/inventario/CargosPerdidaPanel.vue'
 import EquiposSinVinculoPanel from 'components/inventario/EquiposSinVinculoPanel.vue'
 import { equiposSinVinculo } from 'src/lib/inventario/responsables'
@@ -382,6 +387,9 @@ const familiasConDatos = computed(() =>
 const familiaActual = computed(() => (familiaId.value ? getFamilia(familiaId.value) : null))
 const esSerializada = computed(() => familiaActual.value?.modoInventario === 'serializado')
 const materialesDeFamilia = computed(() => (familiaId.value && !esSerializada.value ? listMaterialesPorFamilia(familiaId.value) : []))
+const tipoFiltro = ref(null)
+watch(familiaId, () => (tipoFiltro.value = null))
+const materialesVisibles = computed(() => (tipoFiltro.value === null ? materialesDeFamilia.value : materialesDeFamilia.value.filter((m) => tipoDe(m) === tipoFiltro.value)))
 const bajoMinimo = computed(() => materialesBajoMinimo())
 const sobreMaximo = computed(() => listMateriales().filter((m) => m.maximo != null && m.maximo > 0 && m.cantidadActual > m.maximo))
 const unidadesTotales = computed(() => listMateriales().reduce((s, m) => s + m.cantidadActual, 0))

@@ -74,6 +74,7 @@ function fromRow(r) {
     id: r.id,
     familiaId: r.familia_id,
     modelo: r.modelo ?? undefined,
+    tipoArticulo: r.tipo_articulo ?? undefined,
     marca: r.marca ?? undefined,
     numeroSerie: r.numero_serie ?? undefined,
     fotoUrl: r.foto_url ?? undefined,
@@ -103,6 +104,7 @@ function toRow(e) {
   const row = {}
   if (e.familiaId !== undefined) row.familia_id = e.familiaId
   if (e.modelo !== undefined) row.modelo = e.modelo || null
+  if (e.tipoArticulo !== undefined) row.tipo_articulo = e.tipoArticulo || null
   if (e.marca !== undefined) row.marca = e.marca || null
   if (e.numeroSerie !== undefined) row.numero_serie = e.numeroSerie || null
   if (e.fotoUrl !== undefined) row.foto_url = e.fotoUrl || null

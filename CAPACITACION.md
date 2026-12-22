@@ -74,13 +74,21 @@
 * El sistema genera la **Carta responsiva** (folio RESP-AAAA-NNNN) lista para imprimir con tres firmas: recibe el colaborador, entrega quien asigna (Uriel o la Gerencia), autoriza el gerente.
 * Botón **Responsivas** en cada equipo: muestra el responsable actual y toda la cadena (alta → operador → Gerente/Colaborador…), con foto y documento de cada entrega. Los **datos de compra (factura, costo, proveedor) no cambian** con las reasignaciones.
 
+## 2.15 «Tipo» de artículo en Mantenimiento
+Las familias (Herramienta, Equipo, Refacción, Material, Consumible) se dividen por **Tipo**: taladro, caladora, escalera, cable, pinzas…
+* El tipo **se llena solo** a partir del nombre o modelo. Puedes elegir otro de la lista o **escribir uno nuevo**.
+* Arriba de cada lista hay botones por tipo con su cantidad («Taladro · 3»); el buscador y el Excel también lo usan.
+* Para corregirlo en algo ya registrado: **Asignar** (herramienta y equipo) o **Editar** (material).
+
 ## 2.2 Material por sucursal
 * **"− Asignar / salida" → Trasladar a sucursal** (lo hace la Gerencia de Mantenimiento): el material sale del stock maestro y pasa a ser inventario de esa sucursal (cuenta en su valor, en el mapa y en su auditoría). **Consumo / uso** lo descuenta del inventario.
 
 ## 2.3 Ubicaciones: el árbol de lugares (Uriel, Gerencia y Dirección)
 Menú **Ubicaciones**. En lugar de escribir la sucursal y el área cada vez, los lugares se dan de alta **una sola vez** en un árbol y después se eligen de una lista.
-1. **Primer nivel (sitio):** *sucursal*, *CEDIS* u *oficina*. Se crean con **+ Nuevo sitio**.
-2. **Dentro de un sitio:** *piso*, *área*, *bodega*, *sala*, *anaquel* u *otro*, con **+ Agregar dentro**. Se puede anidar hasta **6 niveles** (por ejemplo: Sucursal → Piso 2 → Bodega → Anaquel 3).
+1. **Primer nivel (sitio):** *sucursal*, *CEDIS* u *oficina*. Se crean con **+ Nueva sucursal o sitio** (no hace falta pedirlo a Desarrollo de TI).
+   * **Ubicación en el mapa:** pega el enlace largo de Google Maps (o las coordenadas), o haz clic en el mapa y arrastra el punto. Los enlaces cortos `maps.app.goo.gl` no sirven: ábrelos y copia la dirección completa. La calle y el número van en **Dirección y notas**. Las sucursales sin punto salen marcadas **«Sin punto en el mapa»**: se corrige con **Editar**.
+   * **Si una sucursal cierra:** primero traslada su equipo y material, y después **Dar de baja** con motivo (se puede **Reactivar**).
+2. **Dentro de un sitio:** *piso*, *área*, *bodega*, *sala*, *anaquel* u *otro*, con **+ Dentro**. Se puede anidar hasta **6 niveles** (por ejemplo: Sucursal → Piso 2 → Bodega → Anaquel 3).
 3. **Nombres:** no se permite repetir el mismo nombre dentro del mismo lugar (da igual mayúsculas o acentos).
 4. **Dar de baja un lugar** pide un **motivo** y solo se puede si ya **no tiene lugares activos dentro, ni equipos, ni material con existencia, ni auditorías en curso**. Primero hay que mover lo que haya adentro. Nada se borra: el lugar queda inactivo.
 5. **Al asignar un equipo** se elige el lugar de la lista y la ficha, el QR y los reportes muestran la **ruta completa** (por ejemplo «Bolivia › Piso 2 › Bodega»).
