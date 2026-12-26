@@ -18,9 +18,10 @@
       <AppField label="Orden entre hermanos">
         <input v-model="orden" type="number" step="1" :class="inputClass" />
       </AppField>
-      <AppField label="Notas (opcional)">
+      <AppField :label="esRaizResultante ? 'Dirección y notas (opcional)' : 'Notas (opcional)'">
         <textarea v-model="notas" :class="textareaClass" />
       </AppField>
+      <UbicacionMapaCampo v-if="esRaizResultante" v-model="punto" />
     </div>
 
     <!-- Mover -->
@@ -71,6 +72,7 @@ import { computed, ref, watch } from 'vue'
 import AppModal from 'components/AppModal.vue'
 import AppField from 'components/AppField.vue'
 import UbicacionSelect from './UbicacionSelect.vue'
+import UbicacionMapaCampo from './UbicacionMapaCampo.vue'
 import { inputClass, selectClass, textareaClass } from 'components/formClasses'
 import { nombreUbicacion, listUbicacionesTodas } from 'src/lib/inventario/comunes'
 import { TIPOS_HIJO, TIPOS_SITIO, TIPO_UBICACION_LABEL, validarBaja, validarMover, validarNodo, validarReactivacion } from 'src/lib/inventario/ubicaciones'
@@ -98,6 +100,8 @@ const codigo = ref(esAlta ? '' : (props.nodo?.codigo ?? ''))
 const notas = ref(esAlta ? '' : (props.nodo?.notas ?? ''))
 const orden = ref(esAlta ? '' : String(props.nodo?.orden ?? 0))
 const motivo = ref('')
+const puntoInicial = !esAlta && typeof props.nodo?.lat === 'number' && typeof props.nodo?.lng === 'number' ? { lat: props.nodo.lat, lng: props.nodo.lng } : null
+const punto = ref(puntoInicial)
 const nuevoPadre = ref(props.modo === 'mover' ? (props.nodo?.padreId ?? '') : '')
 const guardando = ref(false)
 const intento = ref(false)
@@ -166,10 +170,12 @@ async function guardar() {
   guardando.value = true
   try {
     if (props.modo === 'crear') {
-      await crearUbicacion({ nombre: nombre.value, tipo: tipoEfectivo.value, padreId: padreAlta?.id, codigo: codigo.value, notas: notas.value, orden: orden.value === '' ? undefined : Number(orden.value) })
+      await crearUbicacion({ nombre: nombre.value, tipo: tipoEfectivo.value, padreId: padreAlta?.id, codigo: codigo.value, notas: notas.value, orden: orden.value === '' ? undefined : Number(orden.value), lat: punto.value?.lat, lng: punto.value?.lng })
       toast('Ubicación creada.')
     } else if (props.modo === 'editar') {
-      await editarUbicacion(props.nodo.id, { nombre: nombre.value, tipo: tipoEfectivo.value, codigo: codigo.value, notas: notas.value, orden: orden.value === '' ? 0 : Number(orden.value) })
+      // las coordenadas solo viajan si cambiaron
+      const cambioPunto = punto.value?.lat !== puntoInicial?.lat || punto.value?.lng !== puntoInicial?.lng
+      await editarUbicacion(props.nodo.id, { nombre: nombre.value, tipo: tipoEfectivo.value, codigo: codigo.value, notas: notas.value, orden: orden.value === '' ? 0 : Number(orden.value), ...(cambioPunto ? { lat: punto.value?.lat ?? null, lng: punto.value?.lng ?? null } : {}) })
       toast('Ubicación actualizada.')
     } else if (props.modo === 'mover') {
       await moverUbicacion(props.nodo.id, nuevoPadre.value || null, tipoEfectivo.value)

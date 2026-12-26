@@ -138,7 +138,7 @@
                 <td class="max-w-[240px] px-2 py-1.5">
                   <p class="truncate font-semibold text-text" :title="f.producto">{{ f.producto || '—' }}</p>
                   <p class="truncate text-[11px] text-text-soft">
-                    Fila {{ f.fila }}<template v-if="f.categoria"> · {{ f.categoria }}</template><template v-if="f.series.length"> · serie {{ f.series.join(', ') }}</template
+                    Fila {{ f.fila }}<template v-if="f.categoria"> · {{ f.categoria }}</template><template v-if="dominio !== 'sistemas' && f.tipoArticulo"> · tipo {{ f.tipoArticulo }}</template><template v-if="f.series.length"> · serie {{ f.series.join(', ') }}</template
                     ><template v-if="f.fecha"> · {{ f.fecha }}</template>
                   </p>
                 </td>

@@ -2,7 +2,7 @@
   <div class="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 sm:px-6">
     <div v-if="!permitido" class="m-auto max-w-sm rounded-2xl border border-border bg-surface p-8 text-center shadow-lg">
       <h1 class="text-[16px] font-extrabold text-text">Sin acceso</h1>
-      <p class="mt-2 text-[13px] text-text-muted">El árbol de ubicaciones lo administran Dirección, Soporte y Mantenimiento.</p>
+      <p class="mt-2 text-[13px] text-text-muted">El árbol de ubicaciones lo administran Dirección, Talento, Soporte y Mantenimiento.</p>
     </div>
 
     <template v-else>
@@ -14,7 +14,7 @@
             Nada se borra: una ubicación se da de baja con motivo y queda en el historial.
           </p>
         </div>
-        <button type="button" class="h-9 shrink-0 rounded-lg bg-vz-blue px-3 text-[13px] font-bold text-white hover:bg-primary-hover" @click="abrir('crear')">+ Nuevo sitio</button>
+        <button type="button" class="h-9 shrink-0 rounded-lg bg-vz-blue px-3 text-[13px] font-bold text-white hover:bg-primary-hover" @click="abrir('crear')">+ Nueva sucursal o sitio</button>
       </div>
 
       <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -63,6 +63,7 @@
               <span v-else class="h-6 w-6 shrink-0" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate text-[13.5px] font-bold text-text" :title="f.ubicacion.nombre">{{ f.ubicacion.nombre }}</span>
               <span class="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[10.5px] font-bold text-text-muted">{{ TIPO_UBICACION_LABEL[f.ubicacion.tipo] ?? f.ubicacion.tipo }}</span>
+              <span v-if="f.ubicacion.activo && f.ubicacion.tipo === 'sucursal' && typeof f.ubicacion.lat !== 'number'" class="shrink-0 rounded bg-vz-warning/15 px-1.5 py-0.5 text-[10.5px] font-bold text-vz-warning">Sin punto en el mapa</span>
               <span v-if="!f.ubicacion.activo" class="shrink-0 rounded bg-vz-warning/15 px-1.5 py-0.5 text-[10.5px] font-bold text-vz-warning">Inactiva</span>
             </div>
             <p class="mt-0.5 pl-[30px] text-[11.5px] text-text-muted">

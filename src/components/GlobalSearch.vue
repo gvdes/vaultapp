@@ -38,6 +38,7 @@ import { useRouter } from 'vue-router'
 import { useAuth } from 'src/lib/auth'
 import { equiposVisibles, materialesVisibles, tipoDeFamilia } from 'src/lib/vistaRol'
 import { getFamilia } from 'src/lib/inventario/comunes'
+import { tipoDe } from 'src/lib/inventario/tiposArticulo'
 
 /**
  * @typedef {object} Resultado
@@ -72,6 +73,7 @@ const resultados = computed(() => {
       (e) =>
         (e.numeroSerie ?? '').toLowerCase().includes(term) ||
         (e.modelo ?? '').toLowerCase().includes(term) ||
+        (getFamilia(e.familiaId)?.tipo === 'mantenimiento' && tipoDe(e).toLowerCase().includes(term)) ||
         (e.usuarioAsignado ?? '').toLowerCase().includes(term),
     )
     .slice(0, 6)
@@ -83,7 +85,7 @@ const resultados = computed(() => {
       subtitulo: `${e.numeroSerie ?? ''} · ${e.usuarioAsignado ?? 'sin asignar'}`,
     }))
   const mat = materialesVisibles(role)
-    .filter((m) => m.nombre.toLowerCase().includes(term))
+    .filter((m) => m.nombre.toLowerCase().includes(term) || tipoDe(m).toLowerCase().includes(term))
     .slice(0, 6)
     .map((m) => ({
       id: m.id,

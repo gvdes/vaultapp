@@ -49,9 +49,19 @@ const EJEMPLOS = {
 
 const FILA_DOMINIO = { sistemas: 'Sistemas', mantenimiento: 'Mantenimiento' }
 
+// Solo la plantilla de Mantenimiento lleva «Tipo de artículo» (después de «Tipo / Familia»); uno por fila de ejemplo.
+const TIPOS_EJEMPLO = ['Taladro', 'Compresor', 'Cintas', 'Foco / lámpara', 'Limpieza']
+const conTipo = (fila, valor) => [fila[0], valor, ...fila.slice(1)]
+
+/** Encabezados de la plantilla según el inventario. */
+export function columnasPlantilla(dominio = 'sistemas') {
+  return dominio === 'mantenimiento' ? conTipo(PLANTILLA_COLUMNAS, 'Tipo de artículo') : PLANTILLA_COLUMNAS
+}
+
 /** Filas (encabezados + ejemplos) de la hoja «Inventario». */
 export function plantillaFilas(dominio = 'sistemas') {
-  return [PLANTILLA_COLUMNAS, ...(EJEMPLOS[dominio] ?? EJEMPLOS.sistemas)]
+  const ejemplos = EJEMPLOS[dominio] ?? EJEMPLOS.sistemas
+  return [columnasPlantilla(dominio), ...(dominio === 'mantenimiento' ? ejemplos.map((f, i) => conTipo(f, TIPOS_EJEMPLO[i] ?? '')) : ejemplos)]
 }
 
 /** Hoja «Instrucciones» como tabla de texto. */
@@ -69,6 +79,9 @@ export function plantillaInstrucciones(dominio = 'sistemas') {
     [''],
     ['Columna', '¿Obligatoria?', 'Qué poner', 'Ejemplo'],
     ['Tipo / Familia', 'No', 'La familia del catálogo (Laptops, Celulares, Herramienta, Material…). Si la dejas vacía se deduce del producto.', 'Laptops'],
+    ...(dominio === 'mantenimiento'
+      ? [['Tipo de artículo', 'No', 'Taladro, Caladora, Escalera, Cable… Si la dejas vacía se deduce del producto. Puedes escribir uno nuevo.', 'Taladro']]
+      : []),
     ['Producto', 'SÍ', 'Qué es (descripción corta). Es la única columna obligatoria.', 'Laptop 14 pulgadas'],
     ['Marca', 'No', 'Marca del fabricante.', 'MarcaUno'],
     ['Modelo', 'No', 'Modelo. Si lo dejas vacío se usa el producto como nombre.', 'Modelo L14'],
@@ -110,7 +123,7 @@ export function plantillaCsv(dominio = 'sistemas') {
 export function plantillaLibro(dominio = 'sistemas') {
   const wb = XLSX.utils.book_new()
   const hoja = XLSX.utils.aoa_to_sheet(plantillaFilas(dominio))
-  hoja['!cols'] = PLANTILLA_COLUMNAS.map((c) => ({ wch: Math.max(14, Math.min(40, c.length + 6)) }))
+  hoja['!cols'] = columnasPlantilla(dominio).map((c) => ({ wch: Math.max(14, Math.min(40, c.length + 6)) }))
   hoja['!freeze'] = { xSplit: 0, ySplit: 1 }
   XLSX.utils.book_append_sheet(wb, hoja, 'Inventario')
   const ins = XLSX.utils.aoa_to_sheet(plantillaInstrucciones(dominio))

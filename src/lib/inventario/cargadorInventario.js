@@ -25,6 +25,7 @@ import {
 } from './importarCompras'
 import { enBloques } from './lotes'
 import { listParticipantes } from '../compras'
+import { normalizarTipo, reconocerTipo, sugerirTipo } from './tiposArticulo'
 import { registrarBitacora } from '../bitacora'
 import { supabase, isSupabaseConfigured } from '../supabase'
 import { todayLocalDateString } from '../dateUtils'
@@ -62,11 +63,14 @@ export const ESTADOS_EQUIPO = [
 // ---------------------------------------------------------------------------------------------
 
 export const CAMPOS_CARGA = [
+  // va primero: «Tipo de artículo» también contiene «artículo», que es un alias de Producto
+  'tipoArticulo',
   'serie', 'codigo', 'fechaAsignacion', 'fecha', 'factura', 'cantidad', 'producto', 'proveedor', 'costo', 'categoria', 'marca', 'modelo',
   'garantia', 'estado', 'responsable', 'puesto', 'ubicacion', 'sucursal', 'area', 'notas', 'unidad',
 ]
 
 export const CAMPO_CARGA_ETIQUETA = {
+  tipoArticulo: 'Tipo de artículo',
   producto: 'Producto', categoria: 'Tipo / Familia', marca: 'Marca', modelo: 'Modelo', serie: 'No. de serie', codigo: 'Etiqueta / código interno',
   cantidad: 'Cantidad', costo: 'Costo unitario', fecha: 'Fecha de compra', proveedor: 'Proveedor', factura: 'Factura', garantia: 'Garantía (meses)',
   estado: 'Estado', responsable: 'Responsable', puesto: 'Puesto', ubicacion: 'Ubicación', sucursal: 'Sucursal', area: 'Área',
@@ -151,6 +155,7 @@ const ALIAS_CARGA = {
     starts: ['nota', 'observacion', 'comentario'],
   },
   unidad: { exact: ['unidad', 'unidaddemedida', 'presentacion', 'um'], starts: ['unidad', 'presentacion'] },
+  tipoArticulo: { exact: ['tipodearticulo', 'tipoarticulo', 'tipodeherramienta', 'tipoherramienta', 'tipodematerial', 'tipodeproducto', 'subtipo', 'subcategoria'] },
 }
 
 export function mapearEncabezadosCarga(headers) {
@@ -264,6 +269,19 @@ export function familiaPorNombre(texto) {
 export function clasificarCarga(producto, categoriaTexto, { dominio, conSerie = false, categoriaFila = '' } = {}) {
   const porNombre = familiaPorNombre(categoriaTexto)
   if (porNombre) return { tipo: porNombre.modoInventario === 'cantidad' ? 'material' : 'equipo', familiaId: porNombre.id }
+  // En Mantenimiento el catálogo de tipos corrige a las palabras genéricas cuando hay herramienta o equipo de por medio
+  // («Escalera» es Equipo, «Broca para taladro» no es un taladro, «Cable» no es de Sistemas). Entre familias por cantidad no cambia nada.
+  if (dominio === 'mantenimiento') {
+    const conocido = reconocerTipo(producto) ?? reconocerTipo(categoriaTexto)
+    const familia = conocido ? getFamilia(conocido.familiaId) : undefined
+    if (familia) {
+      const generica = getFamilia(clasificar(producto, `${categoriaTexto} ${categoriaFila}`).familiaId)
+      const yaPorCantidad = generica?.tipo === 'mantenimiento' && generica.modoInventario === 'cantidad'
+      if (!yaPorCantidad || familia.modoInventario === 'serializado') {
+        return { tipo: familia.modoInventario === 'cantidad' ? 'material' : 'equipo', familiaId: familia.id }
+      }
+    }
+  }
   // Una fila separadora («LAPTOPS», «MONITORES Y PERIFÉRICOS») solo orienta: el producto específico manda sobre ella
   const c = clasificar(producto, `${categoriaTexto} ${categoriaFila}`)
   if (c.familiaId !== 'fam-material') return c
@@ -281,6 +299,11 @@ export function familiasParaCarga(tipo, dominio) {
   if (dominio === 'sistemas') return sis
   if (dominio === 'mantenimiento') return mtto.filter((f) => f.modoInventario === 'serializado')
   return [...sis, ...mtto.filter((f) => f.modoInventario === 'serializado')]
+}
+
+/** El «Tipo» solo se guarda en artículos de Mantenimiento (y solo si hay uno). */
+function tipoParaGuardar(f) {
+  return f.tipoArticulo && getFamilia(f.familiaId)?.tipo === 'mantenimiento' ? { tipoArticulo: f.tipoArticulo } : {}
 }
 
 function dominioDeFila(f) {
@@ -739,7 +762,10 @@ export function construirCarga(tabla, { dominio, personas = listParticipantes(),
     const respTexto = get(celdas, 'responsable')
     const ubicTexto = textoUbicacionDeFila({ ubicacion: get(celdas, 'ubicacion'), sucursal: get(celdas, 'sucursal'), area: get(celdas, 'area') })
     const clase = clasificarCarga(producto, categoriaColumna, { dominio, conSerie: series.length > 0, categoriaFila: categoriaActual })
+    // Tipo: el de la columna; si no viene, se deduce del producto (o de «Tipo/Familia» cuando ahí escribieron «Taladros»)
+    const tipoArticulo = normalizarTipo(get(celdas, 'tipoArticulo')) || sugerirTipo(producto) || sugerirTipo(categoriaColumna)
     const fila = {
+      tipoArticulo,
       id: filas.length,
       fila: r + 1,
       producto,
@@ -1016,6 +1042,7 @@ export async function importarCarga(filas, opts = {}) {
       const input = {
         familiaId: f.familiaId,
         modelo: f.modelo || f.producto,
+        ...tipoParaGuardar(f),
         marca: f.marca || undefined,
         numeroSerie: serie || `PENDIENTE-${base}-${n}`,
         ubicacionId: ub.id,
@@ -1083,6 +1110,7 @@ export async function importarCarga(filas, opts = {}) {
           mat = await addMaterial({
             familiaId: f.familiaId,
             nombre: f.producto,
+            ...tipoParaGuardar(f),
             marca: f.marca || undefined,
             unidadMedida: f.unidad || 'pieza',
             cantidadActual: 0,

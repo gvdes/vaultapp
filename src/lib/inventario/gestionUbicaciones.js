@@ -59,7 +59,7 @@ export async function crearUbicacion(input) {
   return nodo
 }
 
-/** Edita nombre, código, tipo, notas y orden (no mueve: para eso `moverUbicacion`). */
+/** Edita nombre, código, tipo, notas, orden y (en sitios) coordenadas del mapa (no mueve: para eso `moverUbicacion`). */
 export async function editarUbicacion(id, patch) {
   const lista = listUbicacionesTodas()
   const prev = lista.find((u) => u.id === id)
@@ -71,6 +71,8 @@ export async function editarUbicacion(id, patch) {
     ...(patch.codigo !== undefined ? { codigo: limpiar(patch.codigo) || undefined } : {}),
     ...(patch.notas !== undefined ? { notas: limpiar(patch.notas) || undefined } : {}),
     ...(patch.orden !== undefined ? { orden: Number(patch.orden) || 0 } : {}),
+    // coordenadas: solo en sitios (raíces); `null` las quita
+    ...(!prev.padreId && patch.lat !== undefined ? { lat: patch.lat ?? undefined, lng: patch.lng ?? undefined } : {}),
   }
   lanzar(validarNodo(lista, next, id))
   await guardarUbicacion(next, false)
